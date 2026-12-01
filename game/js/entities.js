@@ -43,9 +43,26 @@ EW.updateWolves = function (state, dt) {
     var ang = Math.atan2(ty - w.y, tx - w.x);
     var sp = w.speed * (fleeing ? 1.15 : 1);
     if (d > 30 || fleeing) {
-      w.x += Math.cos(ang) * sp * dt;
-      w.y += Math.sin(ang) * sp * dt;
-      w.walkPhase += dt * 9;
+      var nx = w.x + Math.cos(ang) * sp * dt;
+      var ny = w.y + Math.sin(ang) * sp * dt;
+      /* A wooden wall stops a wolf — so it chews through instead. */
+      var wall = EW.wallBlock(state.world, nx, ny, w.r + 5);
+      if (wall && !fleeing) {
+        wall.hp -= 15 * dt;
+        wall.shake = 0.12;
+        if (Math.random() < dt * 5) {
+          EW.spawnParticles(state, w.x + Math.cos(ang) * 16, w.y + Math.sin(ang) * 16,
+            { count: 3, color: "chip", speedMin: 20, speedMax: 60, life: 0.4 });
+        }
+        if (wall.hp <= 0 && !wall.dead) {
+          wall.dead = true;
+          EW.sfx.hit();
+          EW.spawnParticles(state, wall.x, wall.y, { count: 18, color: "chip", speedMin: 30, speedMax: 90, life: 0.8 });
+        }
+      } else if (!wall) {
+        w.x = nx; w.y = ny;
+        w.walkPhase += dt * 9;
+      }
     }
     w.facing = Math.cos(ang) >= 0 ? 1 : -1;
     if (w.biteCd > 0) w.biteCd -= dt;
@@ -58,6 +75,125 @@ EW.updateWolves = function (state, dt) {
     /* Dawn drives them off. */
     if (!state.isNight && state.phaseName !== "Dusk") {
       state.wolves.splice(i, 1);
+    }
+  }
+};
+
+/* ---- huntable wildlife: deer and rabbits ----
+   They graze and wander by day and night alike, bolt when the player (or a
+   wolf) gets close, and drop raw meat where they fall. */
+EW.ANIMAL_DEFS = {
+  deer:   { hp: 26, r: 15, wander: 42, flee: 158, sense: 118, meat: 2, label: "deer" },
+  rabbit: { hp: 8,  r: 9,  wander: 58, flee: 149, sense: 96,  meat: 1, label: "rabbit" }
+};
+EW.ANIMAL_TARGETS = { deer: 5, rabbit: 7 };
+
+EW.createAnimal = function (kind, x, y) {
+  var def = EW.ANIMAL_DEFS[kind];
+  return {
+    kind: kind, x: x, y: y, r: def.r,
+    hp: def.hp, maxHp: def.hp,
+    tx: x, ty: y, idleT: EW.randRange(Math.random, 0, 2),
+    facing: 1, walkPhase: Math.random() * 6,
+    hitFlash: 0, stun: 0, panic: 0, dead: false
+  };
+};
+
+/* Keep the meadows stocked: top up toward the target counts from off-screen. */
+EW.maintainAnimals = function (state) {
+  var counts = { deer: 0, rabbit: 0 }, i;
+  for (i = 0; i < state.animals.length; i++) if (!state.animals[i].dead) counts[state.animals[i].kind]++;
+  for (var kind in EW.ANIMAL_TARGETS) {
+    if (counts[kind] >= EW.ANIMAL_TARGETS[kind]) continue;
+    var p = state.player;
+    var ang = Math.random() * Math.PI * 2;
+    var d = 430 + Math.random() * 320;
+    var x = EW.clamp(p.x + Math.cos(ang) * d, 50, EW.WORLD_W - 50);
+    var y = EW.clamp(p.y + Math.sin(ang) * d, 50, EW.WORLD_H - 50);
+    if (EW.inWater(state.world, x, y)) continue;
+    if (EW.pondRadius(state.world, x, y) < 1.15) continue;
+    state.animals.push(EW.createAnimal(kind, x, y));
+  }
+};
+
+EW.updateAnimals = function (state, dt) {
+  var p = state.player;
+  for (var i = state.animals.length - 1; i >= 0; i--) {
+    var a = state.animals[i];
+    if (a.dead) { state.animals.splice(i, 1); continue; }
+    if (a.hitFlash > 0) a.hitFlash -= dt;
+    /* Threats: the player, and any wolf that wanders near. */
+    var threat = null, threatD = 1e9;
+    var dp = EW.dist(a.x, a.y, p.x, p.y);
+    if (dp < EW.ANIMAL_DEFS[a.kind].sense) { threat = p; threatD = dp; }
+    for (var j = 0; j < state.wolves.length; j++) {
+      var w = state.wolves[j];
+      if (w.dead) continue;
+      var dw = EW.dist(a.x, a.y, w.x, w.y);
+      if (dw < 90 && dw < threatD) { threat = w; threatD = dw; }
+    }
+    var def = EW.ANIMAL_DEFS[a.kind];
+    var vx = 0, vy = 0;
+    if (a.stun > 0) {
+      a.stun -= dt;
+    } else if (threat) {
+      var fa = Math.atan2(a.y - threat.y, a.x - threat.x);
+      vx = Math.cos(fa) * def.flee; vy = Math.sin(fa) * def.flee;
+      a.panic = 0.6;
+    } else if (a.panic > 0) {
+      a.panic -= dt;
+      vx = Math.cos(a.lastFlee || 0) * def.flee * 0.7;
+      vy = Math.sin(a.lastFlee || 0) * def.flee * 0.7;
+    } else {
+      /* Graze: idle a while, then amble to a nearby point. */
+      var td = EW.dist(a.x, a.y, a.tx, a.ty);
+      if (td < 8) {
+        a.idleT -= dt;
+        if (a.idleT <= 0) {
+          a.idleT = EW.randRange(Math.random, 1.2, 3.6);
+          a.tx = EW.clamp(a.x + EW.randRange(Math.random, -170, 170), 40, EW.WORLD_W - 40);
+          a.ty = EW.clamp(a.y + EW.randRange(Math.random, -170, 170), 40, EW.WORLD_H - 40);
+        }
+      } else {
+        var wa = Math.atan2(a.ty - a.y, a.tx - a.x);
+        vx = Math.cos(wa) * def.wander; vy = Math.sin(wa) * def.wander;
+      }
+    }
+    if (threat) a.lastFlee = Math.atan2(vy, vx);
+    if (vx !== 0 || vy !== 0) {
+      var nx = a.x + vx * dt, ny = a.y + vy * dt;
+      /* Wildlife won't wade into the pond or through walls. */
+      if (!EW.inWater(state.world, nx, ny) && EW.pondRadius(state.world, nx, ny) > 1.02 && !EW.wallBlock(state.world, nx, ny, a.r + 3)) {
+        a.x = EW.clamp(nx, 30, EW.WORLD_W - 30);
+        a.y = EW.clamp(ny, 30, EW.WORLD_H - 30);
+        a.walkPhase += dt * (threat || a.panic > 0 ? 13 : 6);
+      } else {
+        a.tx = a.x + EW.randRange(Math.random, -120, 120);
+        a.ty = a.y + EW.randRange(Math.random, -120, 120);
+      }
+      a.facing = vx >= 0 ? 1 : -1;
+    }
+  }
+};
+
+/* ---- ground pickups (meat where an animal fell) ---- */
+EW.dropPickup = function (state, x, y, kind) {
+  state.pickups.push({
+    x: x + EW.randRange(Math.random, -12, 12), y: y + EW.randRange(Math.random, -8, 10),
+    kind: kind, t: Math.random() * 6
+  });
+};
+
+EW.updatePickups = function (state, dt) {
+  var p = state.player;
+  for (var i = state.pickups.length - 1; i >= 0; i--) {
+    var pk = state.pickups[i];
+    pk.t += dt;
+    if (!state.dead && EW.dist(p.x, p.y, pk.x, pk.y) < 30) {
+      state.inv[pk.kind] = (state.inv[pk.kind] || 0) + 1;
+      EW.sfx.pickup();
+      EW.spawnParticles(state, pk.x, pk.y - 6, { count: 5, color: "berry", speedMin: 14, speedMax: 36, life: 0.45, rise: 18 });
+      state.pickups.splice(i, 1);
     }
   }
 };

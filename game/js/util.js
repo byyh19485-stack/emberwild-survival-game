@@ -18,6 +18,14 @@ EW.makeRng = function (seed) {
   };
 };
 
+/* Distance from point to segment — used by wooden-wall collision. */
+EW.segDist = function (px, py, ax, ay, bx, by) {
+  var dx = bx - ax, dy = by - ay;
+  var len2 = dx * dx + dy * dy || 1;
+  var t = EW.clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0, 1);
+  return EW.dist(px, py, ax + dx * t, ay + dy * t);
+};
+
 EW.randRange = function (rng, a, b) { return a + rng() * (b - a); };
 EW.randInt = function (rng, a, b) { return Math.floor(EW.randRange(rng, a, b + 1)); };
 
@@ -49,6 +57,42 @@ EW.sfx = (function () {
       o.start(); o.stop(c.currentTime + dur);
     } catch (e) { /* sound is decoration only */ }
   }
+  /* Rolling thunder: a filtered noise burst, optionally delayed so the
+     sound trails the lightning flash like real weather. */
+  function thunder(delay) {
+    var c = ensure(); if (!c) return;
+    try {
+      var dur = 1.4, start = c.currentTime + (delay || 0);
+      var buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+      var data = buf.getChannelData(0);
+      var last = 0;
+      for (var i = 0; i < data.length; i++) {
+        var white = Math.random() * 2 - 1;
+        last = (last + 0.04 * white) / 1.04; /* brownish rumble */
+        var env = Math.min(1, i / (c.sampleRate * 0.08)) * Math.pow(1 - i / data.length, 1.6);
+        data[i] = last * 3.2 * env;
+      }
+      var src = c.createBufferSource(); src.buffer = buf;
+      var f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 320;
+      var g = c.createGain(); g.gain.value = 0.5;
+      src.connect(f); f.connect(g); g.connect(c.destination);
+      src.start(start);
+    } catch (e) { /* decoration only */ }
+  }
+  function splash() {
+    var c = ensure(); if (!c) return;
+    try {
+      var dur = 0.22, start = c.currentTime;
+      var buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
+      var src = c.createBufferSource(); src.buffer = buf;
+      var f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 900; f.Q.value = 0.8;
+      var g = c.createGain(); g.gain.value = 0.16;
+      src.connect(f); f.connect(g); g.connect(c.destination);
+      src.start(start);
+    } catch (e) { /* decoration only */ }
+  }
   return {
     unlock: function () { var c = ensure(); if (c && c.resume) c.resume(); },
     chop: function () { blip(160, 0.08, "square", 0.05, 90); },
@@ -58,6 +102,11 @@ EW.sfx = (function () {
     hit: function () { blip(120, 0.1, "sawtooth", 0.08, 60); },
     hurt: function () { blip(220, 0.16, "sawtooth", 0.09, 110); },
     wolfDie: function () { blip(500, 0.25, "square", 0.06, 80); },
-    place: function () { blip(190, 0.12, "triangle", 0.09, 130); }
+    place: function () { blip(190, 0.12, "triangle", 0.09, 130); },
+    thunder: thunder,
+    splash: splash,
+    bite: function () { blip(880, 0.07, "sine", 0.09, 1180); setTimeout(function () { blip(880, 0.07, "sine", 0.09, 1180); }, 110); },
+    catchFish: function () { blip(523, 0.1, "triangle", 0.09); setTimeout(function () { blip(659, 0.1, "triangle", 0.09); }, 90); setTimeout(function () { blip(784, 0.16, "triangle", 0.09); }, 180); },
+    cook: function () { blip(1400, 0.05, "square", 0.03, 900); }
   };
 })();

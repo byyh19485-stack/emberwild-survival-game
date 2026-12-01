@@ -19,6 +19,7 @@ EW.createWorld = function (seed) {
   var world = {
     resources: [],     // {kind,x,y,r,hp,maxHp,regrow}
     fires: [],         // {x,y,fuel, flick}
+    walls: [],         // {x,y,horiz,len,hp,maxHp,dead,shake} player-built
     pond: { x: 1980, y: 560, rx: 300, ry: 170 },
     patches: [],       // ground colour patches
     grass: [],         // decorative tufts
@@ -111,4 +112,31 @@ EW.nearestFire = function (world, x, y, range) {
 EW.inWater = function (world, x, y) {
   var dx = (x - world.pond.x) / world.pond.rx, dy = (y - world.pond.y) / world.pond.ry;
   return dx * dx + dy * dy < 0.92;
+};
+
+/* Normalised pond radius: <1 inside the ellipse, ~1 at the shoreline.
+   Fishing happens from the bank, where this is a little over 1. */
+EW.pondRadius = function (world, x, y) {
+  var dx = (x - world.pond.x) / world.pond.rx, dy = (y - world.pond.y) / world.pond.ry;
+  return Math.sqrt(dx * dx + dy * dy);
+};
+
+/* The two endpoints of a wall segment. */
+EW.wallEnds = function (w) {
+  var h = w.len / 2;
+  return w.horiz
+    ? { ax: w.x - h, ay: w.y, bx: w.x + h, by: w.y }
+    : { ax: w.x, ay: w.y - h, bx: w.x, by: w.y + h };
+};
+
+/* Return the wall whose segment comes within `pad` of the point, if any.
+   Used to block the player and to stop (and be chewed by) wolves. */
+EW.wallBlock = function (world, x, y, pad) {
+  for (var i = 0; i < world.walls.length; i++) {
+    var w = world.walls[i];
+    if (w.dead) continue;
+    var e = EW.wallEnds(w);
+    if (EW.segDist(x, y, e.ax, e.ay, e.bx, e.by) < pad) return w;
+  }
+  return null;
 };

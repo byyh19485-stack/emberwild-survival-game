@@ -32,8 +32,23 @@ window.EW = window.EW || {};
   var RECIPES = {
     fire: { wood: 5, stone: 3 },
     axe: { wood: 3, stone: 2 },
-    spear: { wood: 4, stone: 2 }
+    spear: { wood: 4, stone: 2 },
+    wall: { wood: 4, stone: 0 }
   };
+
+  /* What F / the Eat button consumes, best first. Raw meat and fish keep
+     you alive; cooking them by a campfire is worth far more. */
+  var FOODS = [
+    { key: "cookedmeat", icon: "🍖", label: "Cooked meat", gain: 55 },
+    { key: "cookedfish", icon: "🍥", label: "Cooked fish", gain: 45 },
+    { key: "berry", icon: "🫐", label: "Berry", gain: 28 },
+    { key: "rawmeat", icon: "🥩", label: "Raw meat", gain: 12 },
+    { key: "rawfish", icon: "🐟", label: "Raw fish", gain: 10 }
+  ];
+  function nextFood() {
+    for (var i = 0; i < FOODS.length; i++) if (state.inv[FOODS[i].key] > 0) return FOODS[i];
+    return null;
+  }
 
   var state = null;
 
@@ -51,8 +66,12 @@ window.EW = window.EW || {};
         hasAxe: false, hasSpear: false,
         coldGrace: 0
       },
-      inv: { wood: 0, stone: 0, berry: 2 },
-      wolves: [], particles: [],
+      inv: { wood: 0, stone: 0, berry: 2, rawmeat: 0, cookedmeat: 0, rawfish: 0, cookedfish: 0 },
+      wolves: [], animals: [], pickups: [], particles: [],
+      weather: { kind: "clear", t: 50 },
+      lightning: 0, lightningT: 7,
+      fishing: null,
+      hunted: 0, animalTimer: 0, cookAcc: 0,
       camera: { x: 0, y: 0 },
       cycleT: 12,            /* start mid-morning of day 1 */
       day: 1,
@@ -72,8 +91,9 @@ window.EW = window.EW || {};
   var el = {};
   ["hp-fill", "hp-num", "food-fill", "food-num", "status-line", "day-label",
    "phase-label", "phase-fill", "toast", "inv-wood", "inv-stone", "inv-berry",
+   "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish",
    "chip-axe", "chip-spear", "score-line", "death-screen", "death-stats",
-   "craft-fire", "craft-axe", "craft-spear", "eat-btn"].forEach(function (id) {
+   "craft-fire", "craft-axe", "craft-spear", "craft-wall", "eat-btn"].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
 
@@ -94,13 +114,18 @@ window.EW = window.EW || {};
     el["inv-wood"].textContent = state.inv.wood;
     el["inv-stone"].textContent = state.inv.stone;
     el["inv-berry"].textContent = state.inv.berry;
+    el["inv-rawmeat"].textContent = state.inv.rawmeat;
+    el["inv-cookedmeat"].textContent = state.inv.cookedmeat;
+    el["inv-rawfish"].textContent = state.inv.rawfish;
+    el["inv-cookedfish"].textContent = state.inv.cookedfish;
     el["chip-axe"].classList.toggle("owned", p.hasAxe);
     el["chip-spear"].classList.toggle("owned", p.hasSpear);
-    el["score-line"].textContent = "Wolves repelled: " + state.wolvesRepelled;
+    el["score-line"].textContent = "Wolves repelled: " + state.wolvesRepelled + " · 🦌 Hunted: " + state.hunted;
     el["day-label"].textContent = "Day " + state.day;
     var ph = phaseAt(state.cycleT);
     el["phase-label"].textContent = ph.icon + " " + ph.name +
-      (ph.name === "Night" ? " — stay by the fire" : "");
+      (ph.name === "Night" ? " — stay by the fire" : "") +
+      (state.weather.kind === "rain" ? " · 🌧 Rain" : "");
     el["phase-fill"].style.width = ((state.cycleT - ph.start) / (ph.end - ph.start) * 100) + "%";
     el["status-line"].textContent = state.statusText || "Warm and safe";
     el["status-line"].style.color = state.freezing ? "#a8d4ff" :
@@ -113,7 +138,13 @@ window.EW = window.EW || {};
     afford(el["craft-fire"], RECIPES.fire, false);
     afford(el["craft-axe"], RECIPES.axe, p.hasAxe);
     afford(el["craft-spear"], RECIPES.spear, p.hasSpear);
-    el["eat-btn"].disabled = !(state.inv.berry > 0 && p.food < 99);
+    afford(el["craft-wall"], RECIPES.wall, false);
+    var nf = nextFood();
+    el["eat-btn"].disabled = !(nf && p.food < 99);
+    var eatHtml = nf
+      ? nf.icon + " Eat " + nf.label + "<br><small>key F · +" + nf.gain + " food</small>"
+      : "🍽 Eat<br><small>key F · no food</small>";
+    if (eatHtml !== syncHud._eatHtml) { syncHud._eatHtml = eatHtml; el["eat-btn"].innerHTML = eatHtml; }
   }
 
   /* ---------- actions ---------- */
@@ -123,7 +154,8 @@ window.EW = window.EW || {};
     state.dead = true;
     el["death-stats"].textContent = statsText ||
       ("You survived " + state.day + (state.day === 1 ? " day" : " days") +
-       " and repelled " + state.wolvesRepelled + (state.wolvesRepelled === 1 ? " wolf." : " wolves."));
+       ", repelled " + state.wolvesRepelled + (state.wolvesRepelled === 1 ? " wolf" : " wolves") +
+       " and hunted " + state.hunted + (state.hunted === 1 ? " animal." : " animals."));
     el["death-screen"].classList.remove("hidden");
   }
 
@@ -139,13 +171,33 @@ window.EW = window.EW || {};
   /* entities.js calls this through the state object */
   function bindDamage() { state.damagePlayer = damagePlayer; }
 
-  function eatBerry() {
+  function eatBest() {
     var p = state.player;
-    if (state.inv.berry <= 0 || p.food >= 99.5 || state.dead) return;
-    state.inv.berry--;
-    p.food = Math.min(100, p.food + 28);
+    if (p.food >= 99.5 || state.dead) return;
+    var f = nextFood();
+    if (!f) { toast("No food — hunt, fish or pick berries.", 1800); return; }
+    state.inv[f.key]--;
+    p.food = Math.min(100, p.food + f.gain);
     EW.sfx.eat();
     EW.spawnParticles(state, p.x, p.y - 22, { count: 5, color: "berry", speedMin: 12, speedMax: 34, life: 0.5, rise: 22 });
+  }
+
+  /* Place a wall segment in front of the player, across their facing.
+     Returns "ok", "wet" (in the pond) or "close" (stacked on a wall). */
+  function placeWallSegment() {
+    var p = state.player;
+    var wx = EW.clamp(Math.round((p.x + p.facingX * 48) / 16) * 16, 40, EW.WORLD_W - 40);
+    var wy = EW.clamp(Math.round((p.y + p.facingY * 48) / 16) * 16, 40, EW.WORLD_H - 40);
+    if (EW.pondRadius(state.world, wx, wy) < 1.05) return "wet";
+    for (var i = 0; i < state.world.walls.length; i++) {
+      if (EW.dist(wx, wy, state.world.walls[i].x, state.world.walls[i].y) < 30) return "close";
+    }
+    state.world.walls.push({
+      x: wx, y: wy,
+      horiz: Math.abs(p.facingY) > Math.abs(p.facingX),
+      len: 68, hp: 80, maxHp: 80, dead: false, shake: 0
+    });
+    return "ok";
   }
 
   function craft(kind) {
@@ -153,6 +205,17 @@ window.EW = window.EW || {};
     if (state.inv.wood < cost.wood || state.inv.stone < cost.stone) return;
     if (kind === "axe" && p.hasAxe) return;
     if (kind === "spear" && p.hasSpear) return;
+    if (kind === "wall") {
+      var res = placeWallSegment();
+      if (res === "wet") { toast("💧 Too wet to build in the pond.", 1600); return; }
+      if (res === "close") { toast("Too close to another wall.", 1600); return; }
+      state.inv.wood -= cost.wood;
+      EW.sfx.place();
+      toast("🧱 Wooden wall raised — wolves will have to chew through it.", 2600);
+      var wl = state.world.walls[state.world.walls.length - 1];
+      EW.spawnParticles(state, wl.x, wl.y, { count: 10, color: "chip", speedMin: 20, speedMax: 60, life: 0.6 });
+      return;
+    }
     state.inv.wood -= cost.wood;
     state.inv.stone -= cost.stone;
     if (kind === "fire") {
@@ -169,9 +232,73 @@ window.EW = window.EW || {};
     }
   }
 
+  /* ---------- fishing ----------
+     Stand on the bank, hold E to cast and wait, and when the bobber
+     splashes and a "!" pops, strike with Space or a click to hook it. */
+  function pondEdgeInfo() {
+    var pr = EW.pondRadius(state.world, state.player.x, state.player.y);
+    return { near: pr > 0.97 && pr < 1.34, pr: pr };
+  }
+
+  function startFishing() {
+    var p = state.player, w = state.world;
+    var dx = w.pond.x - p.x, dy = w.pond.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    var bx = p.x + dx / d * 60, by = p.y + dy / d * 60;
+    for (var step = 56; step <= 150; step += 8) {
+      var cx = p.x + dx / d * step, cy = p.y + dy / d * step;
+      if (EW.pondRadius(w, cx, cy) < 0.88) { bx = cx; by = cy; break; }
+    }
+    p.facingX = dx / d; p.facingY = dy / d;
+    var wait = EW.randRange(Math.random, 2.4, 6.2);
+    if (state.weather.kind === "rain") wait *= 0.55; /* fish bite faster in the rain */
+    state.fishing = { stage: "cast", t: 0.5, wait: wait, bx: bx, by: by, biteFx: false };
+    EW.sfx.splash();
+  }
+
+  function hookFish() {
+    var f = state.fishing;
+    if (!f) return;
+    state.fishing = null;
+    var roll = Math.random();
+    if (roll < 0.68) {
+      state.inv.rawfish++;
+      EW.sfx.catchFish();
+      EW.spawnParticles(state, f.bx, f.by, { count: 12, color: "berry", speedMin: 30, speedMax: 95, life: 0.6, rise: 34 });
+      toast("🐟 Caught a fish! Cook it by a fire (hold E nearby).", 2400);
+    } else if (roll < 0.85) {
+      EW.sfx.splash();
+      toast("💨 It slipped the hook…", 1600);
+    } else {
+      EW.sfx.splash();
+      toast("🥾 Just a soggy old boot.", 1600);
+    }
+  }
+
+  function updateFishing(dt) {
+    var f = state.fishing;
+    if (!f) return;
+    if (!keys["e"]) { state.fishing = null; return; }
+    f.t -= dt;
+    if (f.stage === "cast" && f.t <= 0) { f.stage = "wait"; f.t = f.wait; }
+    else if (f.stage === "wait" && f.t <= 0) {
+      f.stage = "bite"; f.t = 0.95;
+      if (!f.biteFx) { f.biteFx = true; EW.sfx.bite(); EW.sfx.splash(); }
+    } else if (f.stage === "bite" && f.t <= 0) {
+      state.fishing = null;
+      toast("💨 The fish got away…", 1500);
+    }
+  }
+
   function attack() {
     var p = state.player;
-    if (p.attackCd > 0 || state.dead) return;
+    if (state.dead) return;
+    /* While fishing, an attack input is the strike that hooks the fish. */
+    if (state.fishing) {
+      if (state.fishing.stage === "bite") hookFish();
+      else state.fishing = null;
+      return;
+    }
+    if (p.attackCd > 0) return;
     p.attackCd = 0.42;
     p.attackT = 0.28;
     var dmg = p.hasSpear ? 17 : (p.hasAxe ? 11 : 6);
@@ -194,6 +321,26 @@ window.EW = window.EW || {};
         EW.spawnParticles(state, w.x, w.y, { count: 16, color: "chip", speedMin: 24, speedMax: 80, life: 0.7 });
       }
     }
+    /* The same swing hunts deer and rabbits. */
+    for (var ai = 0; ai < state.animals.length; ai++) {
+      var an = state.animals[ai];
+      var ad = EW.dist(p.x, p.y, an.x, an.y);
+      if (ad > range + an.r) continue;
+      var adot = ((an.x - p.x) * p.facingX + (an.y - p.y) * p.facingY) / (ad || 1);
+      if (adot < 0.25) continue;
+      an.hp -= dmg; an.hitFlash = 0.16; an.stun = 0.32; hitAny = true;
+      an.x += p.facingX * 7; an.y += p.facingY * 7;
+      EW.spawnParticles(state, an.x, an.y - 4, { count: 7, color: "blood", speedMin: 30, speedMax: 90, life: 0.5 });
+      if (an.hp <= 0 && !an.dead) {
+        an.dead = true;
+        state.hunted++;
+        EW.sfx.wolfDie();
+        var meat = EW.ANIMAL_DEFS[an.kind].meat;
+        for (var mi = 0; mi < meat; mi++) EW.dropPickup(state, an.x, an.y, "rawmeat");
+        toast(an.kind === "deer" ? "🦌 Deer down — walk over the meat to take it!" : "🐇 Rabbit down — walk over the meat to take it!", 2000);
+        EW.spawnParticles(state, an.x, an.y, { count: 12, color: "chip", speedMin: 24, speedMax: 70, life: 0.6 });
+      }
+    }
     if (hitAny) EW.sfx.hit();
   }
 
@@ -203,7 +350,7 @@ window.EW = window.EW || {};
   window.addEventListener("keydown", function (e) {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].indexOf(e.key) >= 0) e.preventDefault();
     keys[e.key.toLowerCase()] = true;
-    if (e.key.toLowerCase() === "f") eatBerry();
+    if (e.key.toLowerCase() === "f") eatBest();
     if (e.key === " " && state && state.started) {
       /* face the mouse when space-attacking */
       faceMouse();
@@ -235,7 +382,8 @@ window.EW = window.EW || {};
   el["craft-fire"].addEventListener("click", function () { craft("fire"); });
   el["craft-axe"].addEventListener("click", function () { craft("axe"); });
   el["craft-spear"].addEventListener("click", function () { craft("spear"); });
-  el["eat-btn"].addEventListener("click", eatBerry);
+  el["craft-wall"].addEventListener("click", function () { craft("wall"); });
+  el["eat-btn"].addEventListener("click", eatBest);
   document.getElementById("restart-btn").addEventListener("click", restart);
   document.getElementById("start-btn").addEventListener("click", function () {
     EW.sfx.unlock();
@@ -247,6 +395,7 @@ window.EW = window.EW || {};
   function restart() {
     state = newState();
     bindDamage();
+    EW.maintainAnimals(state);
     state.started = true;
     document.getElementById("title-screen").style.display = "none";
     el["death-screen"].classList.add("hidden");
@@ -283,6 +432,7 @@ window.EW = window.EW || {};
     if (keys["a"] || keys["arrowleft"]) mx -= 1;
     if (keys["d"] || keys["arrowright"]) mx += 1;
     p.moving = (mx !== 0 || my !== 0);
+    if (p.moving && state.fishing) state.fishing = null; /* walking off reels in */
     if (p.moving) {
       var len = Math.sqrt(mx * mx + my * my);
       mx /= len; my /= len;
@@ -293,6 +443,7 @@ window.EW = window.EW || {};
       /* collide with solid resources and the pond */
       function blocked(x, y) {
         if (EW.inWater(state.world, x, y)) return true;
+        if (EW.wallBlock(state.world, x, y, p.r + 3)) return true;
         for (var i = 0; i < state.world.resources.length; i++) {
           var r = state.world.resources[i];
           if (r.hp <= 0 || r.kind === "bush") continue;
@@ -317,7 +468,10 @@ window.EW = window.EW || {};
       var fd = EW.dist(p.x, p.y, state.world.fires[fi].x, state.world.fires[fi].y);
       if (fd < nearFireD) { nearFireD = fd; nearFire = state.world.fires[fi]; }
     }
+    var nearLitFire = (nearFire && nearFire.fuel > 0 && nearFireD < 78) ? nearFire : null;
     if (wantGather && target) {
+      if (state.fishing) state.fishing = null;
+      state.cookAcc = 0;
       if (p.gatherTarget !== target) { p.gatherTarget = target; p.gatherProgress = 0; }
       var need = p.hasAxe ? 0.38 : 0.78;
       p.gatherProgress += dt / need;
@@ -335,8 +489,26 @@ window.EW = window.EW || {};
           p.gatherTarget = null;
         }
       }
+    } else if (wantGather && nearLitFire && (state.inv.rawmeat > 0 || state.inv.rawfish > 0)) {
+      /* Cooking: hold E by a lit fire to turn raw meat / fish into meals. */
+      if (state.fishing) state.fishing = null;
+      p.gatherTarget = nearLitFire;
+      state.cookAcc += dt;
+      p.gatherProgress = EW.clamp(state.cookAcc / 0.7, 0, 1);
+      if (Math.random() < dt * 7) EW.sfx.cook();
+      if (state.cookAcc >= 0.7) {
+        state.cookAcc = 0;
+        if (state.inv.rawmeat > 0) { state.inv.rawmeat--; state.inv.cookedmeat++; toast("🍖 Cooked meat ready — F to eat (+55 food).", 1700); }
+        else { state.inv.rawfish--; state.inv.cookedfish++; toast("🍥 Cooked fish ready — F to eat (+45 food).", 1700); }
+        EW.sfx.pickup();
+        EW.spawnParticles(state, nearLitFire.x, nearLitFire.y - 10, { count: 6, color: "ember", speedMin: 14, speedMax: 36, life: 0.5, rise: 26 });
+      }
+    } else if (wantGather && pondEdgeInfo().near) {
+      /* Fishing: hold E on the bank to cast; strike on the bite. */
+      if (!state.fishing) startFishing();
+      p.gatherTarget = null; p.gatherProgress = 0; state.cookAcc = 0; state.feedAcc = 0;
     } else if (wantGather && nearFire && nearFireD < 78 && state.inv.wood > 0 && nearFire.fuel < 300) {
-      p.gatherTarget = null; p.gatherProgress = 0;
+      p.gatherTarget = null; p.gatherProgress = 0; state.cookAcc = 0;
       state.feedAcc = (state.feedAcc || 0) + dt;
       if (state.feedAcc > 0.55) {
         state.feedAcc = 0;
@@ -346,8 +518,9 @@ window.EW = window.EW || {};
         EW.spawnParticles(state, nearFire.x, nearFire.y - 8, { count: 6, color: "ember", speedMin: 14, speedMax: 40, life: 0.6, rise: 30 });
       }
     } else {
-      p.gatherTarget = null; p.gatherProgress = 0; state.feedAcc = 0;
+      p.gatherTarget = null; p.gatherProgress = 0; state.feedAcc = 0; state.cookAcc = 0;
     }
+    updateFishing(dt);
 
     /* resource regrowth */
     for (var ri = 0; ri < state.world.resources.length; ri++) {
@@ -358,14 +531,38 @@ window.EW = window.EW || {};
       }
     }
 
-    /* campfire fuel */
+    /* campfire fuel — rain makes fires burn down faster */
+    var raining = state.weather.kind === "rain";
     for (var fj = 0; fj < state.world.fires.length; fj++) {
       var f = state.world.fires[fj];
-      if (f.fuel > 0) f.fuel -= dt;
+      if (f.fuel > 0) f.fuel -= dt * (raining ? 1.6 : 1);
     }
 
-    /* hunger */
+    /* weather fronts roll through on their own clock */
+    var wth = state.weather;
+    wth.t -= dt;
+    if (wth.t <= 0) {
+      if (wth.kind === "clear") {
+        wth.kind = "rain"; wth.t = EW.randRange(Math.random, 30, 55);
+        toast("🌧 Rain rolls in — hunger grows faster and fires burn quicker.", 3200);
+      } else {
+        wth.kind = "clear"; wth.t = EW.randRange(Math.random, 70, 130);
+        toast("🌦 The rain passes.", 2200);
+      }
+    }
+    if (raining) {
+      state.lightningT -= dt;
+      if (state.lightningT <= 0) {
+        state.lightning = 1;
+        state.lightningT = EW.randRange(Math.random, 4, 11);
+        EW.sfx.thunder(EW.randRange(Math.random, 0.25, 0.9));
+      }
+    }
+    if (state.lightning > 0) state.lightning = Math.max(0, state.lightning - dt * 2.4);
+
+    /* hunger — being soaked in the rain burns energy faster */
     var drain = state.isNight ? 0.5 : (state.phaseName === "Day" ? 0.31 : 0.4);
+    if (raining) drain *= 1.55;
     p.food = Math.max(0, p.food - drain * dt);
 
     /* warmth, cold, starvation */
@@ -387,12 +584,28 @@ window.EW = window.EW || {};
       else if (warmFire) state.statusText = "Near a campfire";
       else state.statusText = state.phaseName === "Day" ? "Warm and safe" : "Out in the wilds";
     }
+    if (raining && !state.freezing && !warmFire && p.food > 0) {
+      state.statusText = "🌧 Soaked — hunger bites harder in the rain";
+    }
     if (warmFire && p.food > 35 && p.hp > 0) p.hp = Math.min(100, p.hp + 1.5 * dt);
     if (p.food <= 0) {
       p.hp -= 1.6 * dt;
-      state.statusText = "🍽 Starving! Eat a berry (F)";
+      state.statusText = "🍽 Starving! Eat something (F)";
       if (p.hp <= 0) die("Hunger took you on day " + state.day + ".");
     }
+
+    /* walls: settle splinters, forget the broken ones */
+    for (var wi = state.world.walls.length - 1; wi >= 0; wi--) {
+      var wl = state.world.walls[wi];
+      if (wl.shake > 0) wl.shake -= dt;
+      if (wl.dead) state.world.walls.splice(wi, 1);
+    }
+
+    /* wildlife + dropped meat */
+    state.animalTimer -= dt;
+    if (state.animalTimer <= 0) { state.animalTimer = 2.5; EW.maintainAnimals(state); }
+    EW.updateAnimals(state, dt);
+    EW.updatePickups(state, dt);
 
     /* wolves */
     if (state.isNight) {
@@ -410,6 +623,7 @@ window.EW = window.EW || {};
   /* ---------- boot ---------- */
   state = newState();
   bindDamage();
+  EW.maintainAnimals(state);
   if (/[?&]autostart=1/.test(location.search)) {
     document.getElementById("title-screen").style.display = "none";
     state.started = true;
@@ -448,6 +662,21 @@ window.EW = window.EW || {};
       state.wolves.push(w); return w;
     },
     setVitals: function (hp, food) { state.player.hp = hp; state.player.food = food; },
-    giveTools: function () { state.player.hasAxe = true; state.player.hasSpear = true; }
+    giveTools: function () { state.player.hasAxe = true; state.player.hasSpear = true; },
+    setWeather: function (kind) { state.weather.kind = kind; state.weather.t = 9999; },
+    lightning: function () { state.lightning = 1; },
+    spawnAnimal: function (kind, dx, dy) {
+      var a = EW.createAnimal(kind, state.player.x + (dx || 120), state.player.y + (dy || 0));
+      state.animals.push(a); return a;
+    },
+    giveFood: function () {
+      state.inv.rawmeat += 2; state.inv.cookedmeat += 1;
+      state.inv.rawfish += 1; state.inv.cookedfish += 1;
+    },
+    placeWallAhead: function () { return placeWallSegment(); },
+    forceBite: function () {
+      if (state.fishing) { state.fishing.stage = "bite"; state.fishing.t = 0.9; state.fishing.biteFx = true; }
+    },
+    pondEdge: function () { return pondEdgeInfo(); }
   };
 })();

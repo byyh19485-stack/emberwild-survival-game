@@ -37,6 +37,10 @@
       <div class="inv-chip" title="Wood">🪵 <b id="inv-wood">0</b></div>
       <div class="inv-chip" title="Stone">🪨 <b id="inv-stone">0</b></div>
       <div class="inv-chip" title="Berries">🫐 <b id="inv-berry">0</b></div>
+      <div class="inv-chip" title="Raw meat — cook it by a fire">🥩 <b id="inv-rawmeat">0</b></div>
+      <div class="inv-chip" title="Cooked meat (+55 food)">🍖 <b id="inv-cookedmeat">0</b></div>
+      <div class="inv-chip" title="Raw fish — cook it by a fire">🐟 <b id="inv-rawfish">0</b></div>
+      <div class="inv-chip" title="Cooked fish (+45 food)">🍥 <b id="inv-cookedfish">0</b></div>
       <div class="inv-chip tool" id="chip-axe" title="Stone Axe">🪓 Axe</div>
       <div class="inv-chip tool" id="chip-spear" title="Spear">🔱 Spear</div>
     </div>
@@ -46,11 +50,12 @@
       <button class="craft-btn" id="craft-fire">🔥 Campfire<br><small>5 wood · 3 stone</small></button>
       <button class="craft-btn" id="craft-axe">🪓 Stone Axe<br><small>3 wood · 2 stone</small></button>
       <button class="craft-btn" id="craft-spear">🔱 Spear<br><small>4 wood · 2 stone</small></button>
-      <button class="craft-btn" id="eat-btn">🫐 Eat Berry<br><small>key F · +28 food</small></button>
+      <button class="craft-btn" id="craft-wall">🧱 Wooden Wall<br><small>4 wood · blocks wolves</small></button>
+      <button class="craft-btn" id="eat-btn">🍽 Eat<br><small>key F · no food</small></button>
     </div>
 
-    <div id="hint">WASD — move &nbsp;·&nbsp; Hold E — gather / feed fire &nbsp;·&nbsp; Click — attack &nbsp;·&nbsp; F — eat</div>
-    <div id="score-line">Wolves repelled: 0</div>
+    <div id="hint">WASD — move &nbsp;·&nbsp; Hold E — gather · cook · fish · feed fire &nbsp;·&nbsp; Click / Space — attack (strike when a fish bites!) &nbsp;·&nbsp; F — eat</div>
+    <div id="score-line">Wolves repelled: 0 · 🦌 Hunted: 0</div>
   </div>
 
   <div id="death-screen" class="hidden">
@@ -65,7 +70,8 @@
     <div class="death-card">
       <h1>🔥 EMBERWILD</h1>
       <p>Gather by day. Build a fire. Survive the night.</p>
-      <p class="small">Wolves hunt after dark — and the cold bites anyone far from a flame.</p>
+      <p class="small">Wolves hunt after dark — and the cold bites anyone far from a flame.<br>
+      Hunt deer, fish the pond, cook by the fire, raise walls — and mind the rain: it feeds the fish and starves you.</p>
       <button id="start-btn">Start surviving</button>
     </div>
   </div>
