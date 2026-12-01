@@ -43,6 +43,7 @@ window.EW = window.EW || {};
     { key: "cookedmeat", icon: "🍖", label: "Cooked meat", gain: 55 },
     { key: "cookedfish", icon: "🍥", label: "Cooked fish", gain: 45 },
     { key: "berry", icon: "🫐", label: "Berry", gain: 28 },
+    { key: "cactus", icon: "🌵", label: "Cactus fruit", gain: 18 },
     { key: "rawmeat", icon: "🥩", label: "Raw meat", gain: 12 },
     { key: "rawfish", icon: "🐟", label: "Raw fish", gain: 10 }
   ];
@@ -65,9 +66,9 @@ window.EW = window.EW || {};
         gatherTarget: null, gatherProgress: 0,
         attackT: 0, attackCd: 0,
         hasAxe: false, hasSpear: false, hasCloak: false,
-        coldGrace: 0
+        coldGrace: 0, heatGrace: 0
       },
-      inv: { wood: 0, stone: 0, berry: 2, rawmeat: 0, cookedmeat: 0, rawfish: 0, cookedfish: 0, alphapelt: 0 },
+      inv: { wood: 0, stone: 0, berry: 2, cactus: 0, rawmeat: 0, cookedmeat: 0, rawfish: 0, cookedfish: 0, alphapelt: 0 },
       /* the death-screen tally: quiet counters at every deed */
       stats: { wood: 0, stone: 0, berry: 0, fish: 0, cooked: 0, built: 0, alphaKills: 0 },
       alphaSpawned: false,
@@ -78,7 +79,7 @@ window.EW = window.EW || {};
       weather: { kind: "clear", t: 50 },
       lightning: 0, lightningT: 7,
       fishing: null,
-      hunted: 0, animalTimer: 0, cookAcc: 0,
+      hunted: 0, animalTimer: 0, ecoTimer: 0, cookAcc: 0,
       camera: { x: 0, y: 0 },
       /* first-steps tutorial: flags fill in any order, the checklist
          highlights the first one still open */
@@ -106,7 +107,7 @@ window.EW = window.EW || {};
   var el = {};
   ["hp-fill", "hp-num", "food-fill", "food-num", "sanity-fill", "sanity-num", "status-line", "day-label",
    "phase-label", "phase-fill", "toast", "inv-wood", "inv-stone", "inv-berry",
-   "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish", "inv-pelt",
+   "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish", "inv-pelt", "inv-cactus",
    "chip-axe", "chip-spear", "chip-cloak", "score-line", "death-screen", "death-stats",
    "craft-fire", "craft-axe", "craft-spear", "craft-wall", "craft-cloak", "eat-btn",
    "quest-panel", "quest-done"].forEach(function (id) {
@@ -150,8 +151,14 @@ window.EW = window.EW || {};
       text: "🌧 Rain: hunger drains faster and fires burn quicker — but the fish bite sooner.",
       when: function (s) { return s.weather.kind === "rain"; } },
     { id: "pond",
-      text: "🎣 A pond bank — hold E to cast a line; strike with Space when the bobber splashes!",
+      text: "🎣 Open water — hold E to cast a line; strike with Space when the bobber splashes!",
       when: function (s) { return pondEdgeInfo().near; } },
+    { id: "desert",
+      text: "🏜 The Ember Sands: scorching by day, bitter cold by night. Cactus fruit (hold E) keeps you going — mind the spines, and stay near the oasis.",
+      when: function (s) { return EW.desertFactor(s.player.x, s.player.y) > 0.5; } },
+    { id: "fog",
+      text: "🌫 Fog: the world shrinks to what your light can hold, and the quiet frays the mind. Stay near the fire.",
+      when: function (s) { return s.weather.kind === "fog"; } },
     { id: "moon",
       text: "🌕 Tomorrow night the full moon rises — stock up tonight. And beware: an Alpha wolf stalks full-moon nights. Fell it, and its pelt makes a cloak against the cold.",
       when: function (s) { return s.day % 3 === 2 && s.phaseName === "Dusk"; } }
@@ -215,6 +222,7 @@ window.EW = window.EW || {};
     el["inv-rawfish"].textContent = state.inv.rawfish;
     el["inv-cookedfish"].textContent = state.inv.cookedfish;
     el["inv-pelt"].textContent = state.inv.alphapelt;
+    el["inv-cactus"].textContent = state.inv.cactus || 0;
     el["chip-axe"].classList.toggle("owned", p.hasAxe);
     el["chip-spear"].classList.toggle("owned", p.hasSpear);
     el["chip-cloak"].classList.toggle("owned", p.hasCloak);
@@ -224,7 +232,7 @@ window.EW = window.EW || {};
     var ph = phaseAt(state.cycleT);
     el["phase-label"].textContent = ph.icon + " " + ph.name +
       (state.fullMoon ? " — full moon!" : (ph.name === "Night" ? " — stay by the fire" : "")) +
-      (state.weather.kind === "rain" ? " · 🌧 Rain" : "");
+      (state.weather.kind === "rain" ? " · 🌧 Rain" : (state.weather.kind === "fog" ? " · 🌫 Fog" : ""));
     el["phase-fill"].style.width = ((state.cycleT - ph.start) / (ph.end - ph.start) * 100) + "%";
     el["status-line"].textContent = state.statusText || "Warm and safe";
     el["status-line"].style.color = state.freezing ? "#a8d4ff" :
@@ -304,6 +312,7 @@ window.EW = window.EW || {};
     var wx = EW.clamp(Math.round((p.x + p.facingX * 48) / 16) * 16, 40, EW.WORLD_W - 40);
     var wy = EW.clamp(Math.round((p.y + p.facingY * 48) / 16) * 16, 40, EW.WORLD_H - 40);
     if (EW.pondRadius(state.world, wx, wy) < 1.05) return "wet";
+    if (EW.waterDepth(state.world, wx, wy) > 0) return "wet";
     for (var i = 0; i < state.world.walls.length; i++) {
       if (EW.dist(wx, wy, state.world.walls[i].x, state.world.walls[i].y) < 30) return "close";
     }
@@ -332,7 +341,7 @@ window.EW = window.EW || {};
     if (kind === "spear" && p.hasSpear) return;
     if (kind === "wall") {
       var res = placeWallSegment();
-      if (res === "wet") { toast("💧 Too wet to build in the pond.", 1600); return; }
+      if (res === "wet") { toast("💧 Too wet to build in the water.", 1600); return; }
       if (res === "close") { toast("Too close to another wall.", 1600); return; }
       state.inv.wood -= cost.wood;
       state.stats.built++;
@@ -382,18 +391,36 @@ window.EW = window.EW || {};
      Stand on the bank, hold E to cast and wait, and when the bobber
      splashes and a "!" pops, strike with Space or a click to hook it. */
   function pondEdgeInfo() {
-    var pr = EW.pondRadius(state.world, state.player.x, state.player.y);
-    return { near: pr > 0.97 && pr < 1.34, pr: pr };
+    var p = state.player;
+    var pr = EW.pondRadius(state.world, p.x, p.y);
+    var rd = EW.riverDist(state.world, p.x, p.y);
+    var riverNear = rd.d < rd.halfW + 72 && rd.d > rd.halfW * 0.4;
+    return { near: (pr > 0.97 && pr < 1.34) || riverNear, pr: pr, river: riverNear };
   }
 
   function startFishing() {
     var p = state.player, w = state.world;
-    var pond = EW.nearestPond(w, p.x, p.y).pond;
-    var dx = pond.x - p.x, dy = pond.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    var info = pondEdgeInfo();
+    var ax, ay, isRiver = false;
+    if (info.pr < 1.34) {
+      var pond = EW.nearestPond(w, p.x, p.y).pond;
+      ax = pond.x; ay = pond.y;
+    } else {
+      /* the river: aim at the nearest point of its centreline */
+      isRiver = true;
+      var pts = w.river.pts, bd = Infinity;
+      ax = pts[0].x; ay = pts[0].y;
+      for (var pi = 0; pi < pts.length; pi++) {
+        var pd2 = EW.dist2(p.x, p.y, pts[pi].x, pts[pi].y);
+        if (pd2 < bd) { bd = pd2; ax = pts[pi].x; ay = pts[pi].y; }
+      }
+    }
+    var dx = ax - p.x, dy = ay - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
     var bx = p.x + dx / d * 60, by = p.y + dy / d * 60;
-    for (var step = 56; step <= 150; step += 8) {
+    for (var step = 40; step <= 190; step += 8) {
       var cx = p.x + dx / d * step, cy = p.y + dy / d * step;
-      if (EW.pondRadius(w, cx, cy) < 0.88) { bx = cx; by = cy; break; }
+      var deep = isRiver ? EW.waterDepth(w, cx, cy) === 2 : EW.pondRadius(w, cx, cy) < 0.88;
+      if (deep) { bx = cx; by = cy; break; }
     }
     p.facingX = dx / d; p.facingY = dy / d;
     var wait = EW.randRange(Math.random, 2.4, 6.2);
@@ -677,6 +704,11 @@ window.EW = window.EW || {};
       mx /= len; my /= len;
       p.facingX = mx; p.facingY = my;
       var speed = 178;
+      /* Wading the river shallows drags at your legs. */
+      if (EW.waterDepth(state.world, p.x, p.y) === 1) {
+        speed *= 0.55;
+        if (Math.random() < dt * 3) EW.sfx.splash();
+      }
       var nx = EW.clamp(p.x + mx * speed * dt, 26, EW.WORLD_W - 26);
       var ny = EW.clamp(p.y + my * speed * dt, 26, EW.WORLD_H - 26);
       /* collide with solid resources and the pond */
@@ -723,6 +755,10 @@ window.EW = window.EW || {};
         target.hp--;
         var item = EW.RESOURCE_DEFS[target.kind].yieldItem;
         state.inv[item]++;
+        /* The cactus keeps some of its fruit behind spines. */
+        if (target.kind === "cactus" && Math.random() < 0.3) {
+          damagePlayer(2, "🌵 The cactus spines bite back!");
+        }
         if (state.stats[item] !== undefined) state.stats[item]++;
         if (item === "wood") {
           state.tutorial.woodCount++;
@@ -816,11 +852,15 @@ window.EW = window.EW || {};
     wth.t -= dt;
     if (wth.t <= 0) {
       if (wth.kind === "clear") {
-        wth.kind = "rain"; wth.t = EW.randRange(Math.random, 30, 55);
-        /* the rain's first arrival is announced by the hints system */
+        /* Fog loves the dawn; rain takes the rest of the sky's moods. */
+        var fogChance = state.phaseName === "Dawn" ? 0.62 : 0.38;
+        if (Math.random() < fogChance) { wth.kind = "fog"; wth.t = EW.randRange(Math.random, 35, 70); }
+        else { wth.kind = "rain"; wth.t = EW.randRange(Math.random, 30, 55); }
+        /* a front's first arrival is announced by the hints system */
       } else {
+        var wasKind = wth.kind;
         wth.kind = "clear"; wth.t = EW.randRange(Math.random, 70, 130);
-        toast("🌦 The rain passes.", 2200);
+        toast(wasKind === "fog" ? "🌦 The fog lifts." : "🌦 The rain passes.", 2200);
       }
     }
     if (raining) {
@@ -845,8 +885,11 @@ window.EW = window.EW || {};
       p.coldGrace += dt;
       if (p.coldGrace > 2.5) {
         state.freezing = true;
-        /* the Alpha cloak blunts the night cold to half its bite */
-        p.hp -= (p.hasCloak ? 0.575 : 1.15) * dt;
+        /* the Alpha cloak blunts the night cold to half its bite —
+           and the desert night bites half again as hard */
+        var coldRate = (p.hasCloak ? 0.575 : 1.15) *
+          (EW.desertFactor(p.x, p.y) > 0.5 ? 1.5 : 1);
+        p.hp -= coldRate * dt;
         state.statusText = "🥶 Freezing! Get to a campfire";
         if (p.hp <= 0) die("The cold took you on day " + state.day + ".");
       } else {
@@ -860,6 +903,25 @@ window.EW = window.EW || {};
     }
     if (raining && !state.freezing && !warmFire && p.food > 0) {
       state.statusText = "🌧 Soaked — hunger bites harder in the rain";
+    }
+    /* The desert keeps the other half of the bargain: what the night
+       freezes, the day scorches. Open water and the oasis shore are
+       the only shade there is. */
+    state.scorching = false;
+    var inSands = EW.desertFactor(p.x, p.y) > 0.5;
+    var byWater = EW.waterDepth(state.world, p.x, p.y) > 0 || EW.pondRadius(state.world, p.x, p.y) < 1.3;
+    if (!state.isNight && state.darkness < 0.35 && inSands && !byWater) {
+      p.heatGrace += dt;
+      if (p.heatGrace > 2.5) {
+        state.scorching = true;
+        p.hp -= 0.9 * dt;
+        state.statusText = "🥵 Scorching! Get to the oasis or out of the sands";
+        if (p.hp <= 0) die("The desert sun took you on day " + state.day + ".");
+      } else if (!state.freezing) {
+        state.statusText = "🌡 The sand heat is rising…";
+      }
+    } else {
+      p.heatGrace = 0;
     }
     if (warmFire && p.food > 35 && p.hp > 0) p.hp = Math.min(100, p.hp + 1.5 * dt);
     if (p.food <= 0) {
@@ -876,6 +938,7 @@ window.EW = window.EW || {};
     if (state.isNight && !warmFire) sanRate -= state.fullMoon ? 3.4 : 2.1;
     else if ((state.phaseName === "Dusk" || state.phaseName === "Dawn") && !warmFire) sanRate -= 0.6;
     if (raining && !warmFire) sanRate -= 0.9;
+    if (state.weather.kind === "fog" && !warmFire) sanRate -= 0.7;
     var wolfNear = false;
     for (var wni = 0; wni < state.wolves.length; wni++) {
       if (!state.wolves[wni].dead && EW.dist(p.x, p.y, state.wolves[wni].x, state.wolves[wni].y) < 130) { wolfNear = true; break; }
@@ -897,6 +960,9 @@ window.EW = window.EW || {};
     /* wildlife + dropped meat */
     state.animalTimer -= dt;
     if (state.animalTimer <= 0) { state.animalTimer = 2.5; EW.maintainAnimals(state); }
+    /* the living world breathes once a second: herds breed, thickets spread */
+    state.ecoTimer -= dt;
+    if (state.ecoTimer <= 0) { state.ecoTimer = 1; EW.ecoTick(state); }
     EW.updateAnimals(state, dt);
     EW.updatePickups(state, dt);
 
@@ -983,6 +1049,13 @@ window.EW = window.EW || {};
     },
     giveTools: function () { state.player.hasAxe = true; state.player.hasSpear = true; },
     setWeather: function (kind) { state.weather.kind = kind; state.weather.t = 9999; },
+    riverInfo: function (x, y) {
+      var rd = EW.riverDist(state.world, x, y);
+      return { d: Math.round(rd.d), halfW: Math.round(rd.halfW), depth: EW.waterDepth(state.world, x, y) };
+    },
+    desertAt: function (x, y) { return Math.round(EW.desertFactor(x, y) * 100) / 100; },
+    ecoTick: function (n) { for (var i = 0; i < (n || 1); i++) EW.ecoTick(state); },
+    setCycleRaw: function (s) { state.cycleT = s; },
     lightning: function () { state.lightning = 1; },
     spawnAnimal: function (kind, dx, dy) {
       var a = EW.createAnimal(kind, state.player.x + (dx || 120), state.player.y + (dy || 0));

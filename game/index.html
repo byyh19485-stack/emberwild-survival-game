@@ -59,6 +59,7 @@
       <div class="inv-chip" title="Wood">🪵 <b id="inv-wood">0</b></div>
       <div class="inv-chip" title="Stone">🪨 <b id="inv-stone">0</b></div>
       <div class="inv-chip" title="Berries">🫐 <b id="inv-berry">0</b></div>
+      <div class="inv-chip" title="Cactus fruit — desert food (+18 food), mind the spines">🌵 <b id="inv-cactus">0</b></div>
       <div class="inv-chip" title="Raw meat — cook it by a fire">🥩 <b id="inv-rawmeat">0</b></div>
       <div class="inv-chip" title="Cooked meat (+55 food)">🍖 <b id="inv-cookedmeat">0</b></div>
       <div class="inv-chip" title="Raw fish — cook it by a fire">🐟 <b id="inv-rawfish">0</b></div>
@@ -99,7 +100,9 @@
       Hunt deer, fish the pond, cook by the fire, raise walls — and mind the rain: it feeds the fish and starves you.<br>
       Guard your mind, too: darkness, rain and wolves fray it, and a frayed mind lets the shadows in.<br>
       Firelight, hot food and flowers restore it. Every third night, the full moon drives the pack wild —<br>
-      and an Alpha wolf stalks the dark. Fell it, and wear its pelt against the cold.</p>
+      and an Alpha wolf stalks the dark. Fell it, and wear its pelt against the cold.<br>
+      A river cuts the wilds in two and the Ember Sands scorch by day — and the wilds live on without you:<br>
+      wolves hunt deer, herds grow, and the thickets spread.</p>
       <button id="start-btn">Begin</button>
     </div>
   </div>
@@ -114,7 +117,7 @@
         <tr><td><b>Click / Space</b></td><td>Attack (also strikes a biting fish)</td><td><b>F</b></td><td>Eat your best food</td></tr>
         <tr><td><b>H</b> or <b>?</b></td><td>Help &amp; feature guide</td><td><b>M</b></td><td>Sound on / off</td></tr>
       </table>
-      <p class="small">Watch three bars: <b>HP</b>, <b>FOOD</b> and <b>MIND</b>. Night cold and hunger drain HP; darkness, rain and wolves fray your MIND — firelight, cooked food and flowers restore it. The map (top right) shows the pinewood, the berry belt, the rocky highland and both ponds. A short list of first steps will guide you in game. And when the wilds finally take you, they will tally your days and deeds before you begin again.</p>
+      <p class="small">Watch three bars: <b>HP</b>, <b>FOOD</b> and <b>MIND</b>. Night cold and hunger drain HP; darkness, rain, fog and wolves fray your MIND — firelight, cooked food and flowers restore it. The map (top right) shows the pinewood, the berry belt, the rocky highland, both ponds, the river and the Ember Sands. A short list of first steps will guide you in game. And when the wilds finally take you, they will tally your days and deeds before you begin again.</p>
       <button id="guide-start-btn">Start surviving</button>
     </div>
   </div>
@@ -124,16 +127,19 @@
       <h1>📖 Surviving the Emberwild</h1>
       <table class="guide-table">
         <tr><td>☀ <b>Day / night</b></td><td>A day lasts 4 minutes. At night you freeze away from firelight, and wolves hunt. Campfires heal you and hold wolves back.</td></tr>
-        <tr><td>🌧 <b>Weather</b></td><td>Rain fronts roll in: hunger drains faster and fires burn quicker — but fish bite sooner. Lightning included.</td></tr>
+        <tr><td>🌧 <b>Weather</b></td><td>Rain fronts roll in: hunger drains faster and fires burn quicker — but fish bite sooner. Lightning included. <b>Fog</b> rolls in too, thickest at dawn: every light holds a smaller circle and the quiet frays your MIND.</td></tr>
+        <tr><td>🌊 <b>The river</b></td><td>A river cuts the wilds north to south. Its deep channel blocks everything that walks; the shallows are wadeable but slow. Fish from its banks exactly as from a pond's.</td></tr>
+        <tr><td>🏜 <b>The Ember Sands</b></td><td>The south-west desert: scorching sun by day (HP drains — stay near the oasis water), bitter cold by night. Cacti bear fruit (hold <b>E</b>, +18 food) but their spines bite back; the pond there is an oasis, ringed with green.</td></tr>
+        <tr><td>🦌 <b>A living world</b></td><td>Wolves hunt deer and rabbits, not just you — a wolf that has eaten leaves you alone, and its kill drops meat you can scavenge. Herds breed back, and berry thickets and flower drifts spread a little every day.</td></tr>
         <tr><td>🧠 <b>Sanity (MIND)</b></td><td>Darkness, rain, wolves and low HP fray it. Firelight (+), cooked food (+10), berries (+4) and picked flowers (+12) restore it. Under 30, shadow creatures drift in; banish them or recover past 50.</td></tr>
         <tr><td>🌕 <b>Full moon</b></td><td>Every 3rd night: brighter dark, faster sanity drain, and a bigger, faster, red-eyed wolf pack that fears fire less.</td></tr>
         <tr><td>👑 <b>The Alpha &amp; the Cloak</b></td><td>On full-moon nights one huge Alpha wolf stalks you — marked in red on the minimap, tougher and harder-biting than any pack wolf. Fell it and take its pelt: the <b>Alpha Cloak</b> (craft it from 1 pelt) halves the health the night cold takes from you.</td></tr>
         <tr><td>🔊 <b>Sound</b></td><td>Everything you hear is synthesized live — wind, birdsong, crickets, rain, campfire crackle, howls. <b>M</b> or the speaker button mutes it.</td></tr>
         <tr><td>💀 <b>Death</b></td><td>Death is a tally, not an ending: the screen counts your days and everything your hands did — gathered, fished, cooked, felled, built. Press <b>R</b> to begin again.</td></tr>
-        <tr><td>🎣 <b>Fishing</b></td><td>Stand on a pond bank and hold <b>E</b> to cast. When the bobber splashes and a <b>!</b> pops, strike with <b>Space</b>/click. Cook fish by a fire.</td></tr>
-        <tr><td>🦌 <b>Hunting</b></td><td>Deer and rabbits graze and bolt when you near. Your swing hunts them; walk over the meat, cook it by a fire (hold <b>E</b>).</td></tr>
+        <tr><td>🎣 <b>Fishing</b></td><td>Stand on a pond or river bank and hold <b>E</b> to cast. When the bobber splashes and a <b>!</b> pops, strike with <b>Space</b>/click. Cook fish by a fire.</td></tr>
+        <tr><td>🦌 <b>Hunting</b></td><td>Deer and rabbits graze and bolt when you near — though a long chase tires them out. Your swing hunts them; walk over the meat, cook it by a fire (hold <b>E</b>).</td></tr>
         <tr><td>🧱 <b>Walls</b></td><td>Craft a wooden wall (4 wood) to block wolves — they will chew through it (80 HP), buying you time.</td></tr>
-        <tr><td>🗺 <b>The wilds</b></td><td>Pinewood (NW, trees), Berry Belt (centre band), Home Meadow (spawn), the Highland (SE, stone) and two ponds. The minimap shows terrain, ponds, your fires and you.</td></tr>
+        <tr><td>🗺 <b>The wilds</b></td><td>Pinewood (NW, trees), Berry Belt (centre band), Home Meadow (spawn), the Highland (SE, stone), the Ember Sands (SW, cacti and an oasis), two ponds and the river down the east. The minimap shows terrain, water, your fires and you.</td></tr>
       </table>
       <button id="help-close-btn">Back to the wilds (H)</button>
     </div>

@@ -38,6 +38,9 @@ var PAL = {
   waterDeep: "#3c5f66",
   waterLight: "#527d84",
   shore: "#8f8262",
+  sand: "#c2a468",
+  sandDark: "rgba(146,116,66,0.20)",
+  sandLight: "rgba(232,210,156,0.18)",
   coat: "#37514f",
   coatLight: "#4a6a64",
   coatEdge: "#22312e",
@@ -118,6 +121,43 @@ function getGroundTile() {
   for (i = 0; i < 260; i++) { g.beginPath(); g.arc(rng() * 256, rng() * 256, 1.6 + rng() * 2.6, 0, Math.PI * 2); g.fill(); }
   groundTile = c;
   return c;
+}
+
+/* Pre-baked sand grain: the desert's twin of the ground tile. */
+var sandTile = null;
+function getSandTile() {
+  if (sandTile) return sandTile;
+  var c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  var g = c.getContext("2d");
+  var rng = EW.makeRng(20261207);
+  var i, x, y, r;
+  for (i = 0; i < 5200; i++) {
+    x = rng() * 256; y = rng() * 256; r = rng();
+    g.fillStyle = r < 0.45 ? "rgba(146,116,66,0.13)" : (r < 0.8 ? "rgba(240,222,170,0.10)" : "rgba(120,90,44,0.10)");
+    g.fillRect(x, y, 1 + rng() * 2, 1 + rng() * 2);
+  }
+  g.strokeStyle = "rgba(150,120,70,0.12)"; g.lineWidth = 1; g.lineCap = "round";
+  for (i = 0; i < 200; i++) {
+    x = rng() * 256; y = rng() * 256;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y - 2, x + 13, y); g.stroke();
+  }
+  sandTile = c;
+  return c;
+}
+
+/* The desert's outline: a rounded rect, grown by `expand` on request —
+   the feathered strokes ride the bigger outlines. */
+function desertPath(ctx, expand) {
+  var z = EW.ZONES.desert;
+  var x = z.x - expand, y = z.y - expand, w = z.w + expand * 2, h = z.h + expand * 2;
+  var r = 300 + expand;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
 }
 
 /* Pre-baked film grain for the finishing pass. */
@@ -302,6 +342,82 @@ function drawBush(ctx, r, t) {
       ctx.fillStyle = "rgba(255,230,210,0.55)";
       ctx.beginPath(); ctx.arc(berries[i][0] * s + sway * 0.7 - 1, berries[i][1] * s - 1, 1 * s, 0, Math.PI * 2); ctx.fill();
     }
+  }
+  ctx.restore();
+}
+
+function drawCactus(ctx, r, t) {
+  var s = r.scale;
+  var seed = r.x * 0.61 + r.y * 0.83;
+  ctx.save(); ctx.translate(r.x, r.y);
+  softShadow(ctx, 3, 6, 16 * s, 5 * s);
+  if (r.hp <= 0) { /* harvested: a pale cut stump */
+    ctx.fillStyle = "#4d7a44";
+    blobPath(ctx, 0, 2, 8 * s, seed, 0.2, 0.6); ctx.fill();
+    ctx.fillStyle = "#cfe0b8";
+    ctx.beginPath(); ctx.ellipse(0, -1, 5.5 * s, 2.6 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore(); return;
+  }
+  /* the column, ribbed and spined, with two arms held up in surrender */
+  ctx.beginPath(); ctx.ellipse(0, -13 * s, 8.5 * s, 20 * s, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#55824a"; ctx.fill();
+  ctx.strokeStyle = "rgba(30,52,26,0.6)"; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.strokeStyle = "#55824a"; ctx.lineWidth = 6.5 * s; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-6 * s, -10 * s); ctx.quadraticCurveTo(-14 * s, -10 * s, -13 * s, -20 * s);
+  ctx.moveTo(6 * s, -16 * s); ctx.quadraticCurveTo(14 * s, -16 * s, 13.5 * s, -26 * s);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(34,58,30,0.45)"; ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-3 * s, -30 * s); ctx.lineTo(-3 * s, 2 * s);
+  ctx.moveTo(3 * s, -31 * s); ctx.lineTo(3 * s, 2 * s);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(238,232,200,0.75)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (var i = 0; i < 6; i++) {
+    var sy2 = -28 * s + i * 5.4 * s;
+    ctx.moveTo(-8 * s, sy2); ctx.lineTo(-10.5 * s, sy2 - 1.5);
+    ctx.moveTo(8 * s, sy2 + 2); ctx.lineTo(10.5 * s, sy2 + 0.5);
+  }
+  ctx.stroke();
+  /* red fruit at the crown — the part worth the spines */
+  ctx.fillStyle = "#c65b4a";
+  ctx.beginPath(); ctx.arc(-3 * s, -33 * s, 2.6 * s, 0, Math.PI * 2); ctx.arc(3.4 * s, -32 * s, 2.3 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e9c766";
+  ctx.beginPath(); ctx.arc(0, -34.5 * s, 2 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawDesertDeco(ctx, d2) {
+  ctx.save(); ctx.translate(d2.x, d2.y);
+  softShadow(ctx, 2, 4, 20, 5);
+  if (d2.kind === "bones") {
+    /* a spine and three ribs, bleached and half-buried */
+    ctx.strokeStyle = "#ddd3b8"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-16, 2); ctx.quadraticCurveTo(0, -2, 17, 1); ctx.stroke();
+    for (var i = 0; i < 3; i++) {
+      var bx3 = -9 + i * 8;
+      ctx.beginPath();
+      ctx.moveTo(bx3, 0);
+      ctx.quadraticCurveTo(bx3 + 2, -9 - (i === 1 ? 3 : 0), bx3 + 6, -10 - (i === 1 ? 4 : 0));
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#e6dcc0";
+    ctx.beginPath(); ctx.ellipse(20, 0, 5.5, 4.2, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(90,74,44,0.8)";
+    ctx.beginPath(); ctx.arc(21.5, -0.6, 1.5, 0, Math.PI * 2); ctx.fill();
+  } else {
+    /* a dead tree: bare limbs clawing at a sky that never answers */
+    var bend = (hash2(d2.seed, 3.3) - 0.5) * 6;
+    ctx.strokeStyle = "#4c3b28"; ctx.lineCap = "round";
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, 6); ctx.quadraticCurveTo(bend * 0.4, -8, bend, -20); ctx.stroke();
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(bend * 0.7, -14); ctx.lineTo(bend - 9, -24);
+    ctx.moveTo(bend * 0.9, -17); ctx.lineTo(bend + 8, -27);
+    ctx.moveTo(bend, -20); ctx.lineTo(bend + 2, -29);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -539,7 +655,8 @@ function drawWolf(ctx, w, t) {
 function drawAnimal(ctx, a, t) {
   ctx.save(); ctx.translate(a.x, a.y);
   softShadow(ctx, 1, 9, a.kind === "deer" ? 19 : 11, 5);
-  ctx.scale(a.facing, 1);
+  var asc = a.scale || 1;
+  ctx.scale(a.facing * asc, asc);
   var flash = a.hitFlash > 0;
   if (a.kind === "deer") {
     var bob = Math.sin(a.walkPhase) * 1.4;
@@ -832,6 +949,99 @@ EW.render = function (state) {
   ctx.strokeStyle = "rgba(52,66,36,0.5)"; ctx.lineWidth = 5;
   ctx.strokeRect(2, 2, EW.WORLD_W - 4, EW.WORLD_H - 4);
 
+  /* ---- the Ember Sands: sand over grass, feathered at the edge,
+     with its own grain and dune blotches under a clip ---- */
+  if (cam.x < 2760 && cam.x + EW.VIEW_W > 60 && cam.y < 5660 && cam.y + EW.VIEW_H > 3290) {
+    ctx.fillStyle = PAL.sand;
+    desertPath(ctx, 0); ctx.fill();
+    ctx.strokeStyle = "rgba(194,164,104,0.16)"; ctx.lineWidth = 90;
+    desertPath(ctx, 40); ctx.stroke();
+    ctx.strokeStyle = "rgba(194,164,104,0.08)"; ctx.lineWidth = 170;
+    desertPath(ctx, 120); ctx.stroke();
+    ctx.save();
+    desertPath(ctx, 0); ctx.clip();
+    var sTile = getSandTile();
+    var sx0 = Math.floor(cam.x / 256) * 256, sy0 = Math.floor(cam.y / 256) * 256;
+    ctx.globalAlpha = 0.55;
+    for (var stx = sx0; stx < cam.x + EW.VIEW_W; stx += 256)
+      for (var sty = sy0; sty < cam.y + EW.VIEW_H; sty += 256)
+        ctx.drawImage(sTile, stx, sty);
+    ctx.globalAlpha = 1;
+    for (i = 0; i < world.sandPatches.length; i++) {
+      pt = world.sandPatches[i];
+      if (pt.x < cam.x - 190 || pt.x > cam.x + EW.VIEW_W + 190 || pt.y < cam.y - 190 || pt.y > cam.y + EW.VIEW_H + 190) continue;
+      ctx.fillStyle = pt.tone < 0.5 ? PAL.sandDark : PAL.sandLight;
+      blobPath(ctx, pt.x, pt.y, pt.r, pt.x * 0.13 + pt.y * 0.09, 0.38, 0.55);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ---- the river: sand banks, two-tone water, a slow current ----
+     Bank polygons are built by offsetting the centreline along its
+     normals; the deep channel rides inside at 0.62 of the half-width,
+     exactly where waterDepth() puts it. */
+  if (cam.x < 5150 && cam.x + EW.VIEW_W > 3400) {
+    var rpts = world.river.pts;
+    function bankPolygon(off, scale) {
+      ctx.beginPath();
+      var i2, px2, py2, nx2, ny2, dxs, dys, dl, pa, pb, half;
+      for (i2 = 0; i2 < rpts.length; i2++) {
+        pa = rpts[Math.max(0, i2 - 1)]; pb = rpts[Math.min(rpts.length - 1, i2 + 1)];
+        dxs = pb.x - pa.x; dys = pb.y - pa.y; dl = Math.sqrt(dxs * dxs + dys * dys) || 1;
+        nx2 = -dys / dl; ny2 = dxs / dl;
+        half = rpts[i2].hw * scale + off;
+        px2 = rpts[i2].x + nx2 * half; py2 = rpts[i2].y + ny2 * half;
+        if (i2 === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+      }
+      for (i2 = rpts.length - 1; i2 >= 0; i2--) {
+        pa = rpts[Math.max(0, i2 - 1)]; pb = rpts[Math.min(rpts.length - 1, i2 + 1)];
+        dxs = pb.x - pa.x; dys = pb.y - pa.y; dl = Math.sqrt(dxs * dxs + dys * dys) || 1;
+        nx2 = -dys / dl; ny2 = dxs / dl;
+        half = rpts[i2].hw * scale + off;
+        px2 = rpts[i2].x - nx2 * half; py2 = rpts[i2].y - ny2 * half;
+        ctx.lineTo(px2, py2);
+      }
+      ctx.closePath();
+    }
+    ctx.fillStyle = PAL.shore;
+    bankPolygon(30, 1); ctx.fill();
+    ctx.fillStyle = PAL.waterDeep;
+    bankPolygon(0, 1); ctx.fill();
+    ctx.fillStyle = "rgba(26,44,50,0.45)";
+    bankPolygon(0, 0.62); ctx.fill();
+    /* the current: pale dashed threads sliding downstream */
+    ctx.strokeStyle = "rgba(235,246,248,0.20)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.setLineDash([24, 38]);
+    ctx.lineDashOffset = -t * 46;
+    var threadOffs = [-0.38, 0, 0.38];
+    for (var thi = 0; thi < threadOffs.length; thi++) {
+      ctx.beginPath();
+      for (i = 0; i < rpts.length; i++) {
+        var pa3 = rpts[Math.max(0, i - 1)], pb3 = rpts[Math.min(rpts.length - 1, i + 1)];
+        var dx3 = pb3.x - pa3.x, dy3 = pb3.y - pa3.y, dl3 = Math.sqrt(dx3 * dx3 + dy3 * dy3) || 1;
+        var px3 = rpts[i].x + (-dy3 / dl3) * rpts[i].hw * threadOffs[thi];
+        var py3 = rpts[i].y + (dx3 / dl3) * rpts[i].hw * threadOffs[thi];
+        if (i === 0) ctx.moveTo(px3, py3); else ctx.lineTo(px3, py3);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    /* sparkles blinking on the moving water */
+    ctx.fillStyle = "rgba(255,255,255,0.65)";
+    for (i = 0; i < rpts.length; i++) {
+      var rp2 = rpts[i];
+      if (rp2.x < cam.x - 100 || rp2.x > cam.x + EW.VIEW_W + 100 || rp2.y < cam.y - 160 || rp2.y > cam.y + EW.VIEW_H + 160) continue;
+      var sa2 = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
+      if (sa2 < 0.6) continue;
+      ctx.globalAlpha = (sa2 - 0.6) * 1.2;
+      ctx.beginPath();
+      ctx.ellipse(rp2.x + (hash2(i * 3.1, 7.7) - 0.5) * rp2.hw, rp2.y + (hash2(i * 5.9, 1.3) - 0.5) * 90, 4, 1.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /* ---- ponds: wobbly sand shore, two-tone water, living shimmer ---- */
   for (var pondIdx = 0; pondIdx < world.ponds.length; pondIdx++) {
   var pond = world.ponds[pondIdx];
@@ -901,6 +1111,7 @@ EW.render = function (state) {
     ctx.beginPath();
     for (i = 0; i < world.grass.length; i++) {
       var g = world.grass[i];
+      if (g.hide) continue;
       if (g.x < cam.x - 20 || g.x > cam.x + EW.VIEW_W + 20 || g.y < cam.y - 20 || g.y > cam.y + EW.VIEW_H + 20) continue;
       var ph = hash2(g.x, g.y) * Math.PI * 2;
       if ((tonePass === 0) !== (ph < Math.PI)) continue;
@@ -917,6 +1128,7 @@ EW.render = function (state) {
   /* tiny ground flowers: a pale heart on a darker cup */
   for (i = 0; i < world.flowers.length; i++) {
     var fl2 = world.flowers[i];
+    if (fl2.hide) continue;
     if (fl2.x < cam.x - 10 || fl2.x > cam.x + EW.VIEW_W + 10 || fl2.y < cam.y - 10 || fl2.y > cam.y + EW.VIEW_H + 10) continue;
     var fsway = Math.sin(t * 1.5 + fl2.x * 0.4) * 0.7;
     ctx.fillStyle = "rgba(52,74,36,0.9)";
@@ -936,6 +1148,7 @@ EW.render = function (state) {
   var drawables = [];
   for (i = 0; i < world.resources.length; i++) drawables.push({ y: world.resources[i].y + 8, kind: "res", o: world.resources[i] });
   for (i = 0; i < world.flowerPatches.length; i++) drawables.push({ y: world.flowerPatches[i].y + 4, kind: "flower", o: world.flowerPatches[i] });
+  for (i = 0; i < world.desertDeco.length; i++) drawables.push({ y: world.desertDeco[i].y + 4, kind: "deco", o: world.desertDeco[i] });
   for (i = 0; i < world.fires.length; i++) drawables.push({ y: world.fires[i].y + 10, kind: "fire", o: world.fires[i] });
   for (i = 0; i < world.walls.length; i++) { if (!world.walls[i].dead) drawables.push({ y: world.walls[i].y + 6, kind: "wall", o: world.walls[i] }); }
   for (i = 0; i < state.animals.length; i++) drawables.push({ y: state.animals[i].y + 10, kind: "animal", o: state.animals[i] });
@@ -949,8 +1162,10 @@ EW.render = function (state) {
     if (d.kind === "res") {
       if (d.o.kind === "tree") drawTree(ctx, d.o, t);
       else if (d.o.kind === "rock") drawRock(ctx, d.o);
+      else if (d.o.kind === "cactus") drawCactus(ctx, d.o, t);
       else drawBush(ctx, d.o, t);
     } else if (d.kind === "flower") drawFlowerPatch(ctx, d.o, t);
+    else if (d.kind === "deco") drawDesertDeco(ctx, d.o);
     else if (d.kind === "fire") drawFire(ctx, d.o, t);
     else if (d.kind === "wall") drawWall(ctx, d.o);
     else if (d.kind === "animal") drawAnimal(ctx, d.o, t);
@@ -1034,12 +1249,14 @@ EW.render = function (state) {
       lctx.beginPath(); lctx.arc(x, y, r, 0, Math.PI * 2); lctx.fill();
     }
     if (dark > 0.03) {
-      hole(state.player.x - cam.x, state.player.y - cam.y, 120, Math.min(0.85, dark + 0.25));
+      /* fog closes the world in: every light holds a smaller circle */
+      var fogShrink = state.weather && state.weather.kind === "fog" ? 0.62 : 1;
+      hole(state.player.x - cam.x, state.player.y - cam.y, 120 * fogShrink, Math.min(0.85, dark + 0.25));
       for (i = 0; i < world.fires.length; i++) {
         var f = world.fires[i];
         if (f.fuel <= 0) continue;
         var flick = 1 + Math.sin(t * 9 + f.x * 0.7) * 0.05;
-        hole(f.x - cam.x, f.y - cam.y, 185 * flick, 0.97);
+        hole(f.x - cam.x, f.y - cam.y, 185 * flick * fogShrink, 0.97);
       }
     }
     lctx.globalCompositeOperation = "source-over";
@@ -1167,6 +1384,23 @@ EW.render = function (state) {
     ctx.fillRect(0, 0, EW.VIEW_W, EW.VIEW_H);
   }
 
+  /* fog weather: a low white tide that swallows the world's edges */
+  if (state.weather && state.weather.kind === "fog") {
+    ctx.fillStyle = "rgba(226,232,238,0.14)";
+    ctx.fillRect(0, 0, EW.VIEW_W, EW.VIEW_H);
+    for (i = 0; i < 5; i++) {
+      var fx2 = ((t * (12 + i * 5) + i * 510) % (EW.VIEW_W + 800)) - 400;
+      var fy2 = EW.VIEW_H * (0.16 + i * 0.19) + Math.sin(t * 0.13 + i * 2.6) * 18;
+      var fg2 = ctx.createRadialGradient(fx2, fy2, 10, fx2, fy2, 380);
+      fg2.addColorStop(0, "rgba(232,238,244,0.20)");
+      fg2.addColorStop(1, "rgba(232,238,244,0)");
+      ctx.fillStyle = fg2;
+      ctx.save(); ctx.translate(fx2, fy2); ctx.scale(1, 0.22); ctx.translate(-fx2, -fy2);
+      ctx.beginPath(); ctx.arc(fx2, fy2, 380, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
   /* lightning flash washes the scene for a frame or two */
   if (state.lightning > 0.01) {
     ctx.fillStyle = "rgba(238,242,255," + (state.lightning * 0.32).toFixed(3) + ")";
@@ -1206,6 +1440,15 @@ EW.drawMinimap = function (state, mctx, size) {
   rect(EW.ZONES.berry, "rgba(104,116,60,0.5)");
   rect(EW.ZONES.meadow, "rgba(140,150,92,0.35)");
   rect(EW.ZONES.highland, "rgba(116,102,78,0.85)");
+  rect(EW.ZONES.desert, "rgba(194,164,104,0.9)");
+  /* the river: a blue thread down the eastern wilds */
+  mctx.strokeStyle = "#527d84"; mctx.lineWidth = 3; mctx.lineJoin = "round";
+  mctx.beginPath();
+  for (var i = 0; i < world.river.pts.length; i++) {
+    var rp3 = world.river.pts[i];
+    if (i === 0) mctx.moveTo(rp3.x * s, rp3.y * s); else mctx.lineTo(rp3.x * s, rp3.y * s);
+  }
+  mctx.stroke();
   /* ponds */
   mctx.fillStyle = "#527d84";
   for (var i = 0; i < world.ponds.length; i++) {

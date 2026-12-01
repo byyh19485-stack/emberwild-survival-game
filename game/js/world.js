@@ -15,14 +15,57 @@ EW.ZONES = {
   forest:   { x: 150,  y: 150,  w: 2300, h: 2100, label: "Pinewood" },
   highland: { x: 3350, y: 3350, w: 2100, h: 2100, label: "The Highland" },
   berry:    { x: 150,  y: 2450, w: 5300, h: 800,  label: "Berry Belt" },
-  meadow:   { x: 2100, y: 2100, w: 1400, h: 1400, label: "Home Meadow" }
+  meadow:   { x: 2100, y: 2100, w: 1400, h: 1400, label: "Home Meadow" },
+  desert:   { x: 250,  y: 3500, w: 2300, h: 1950, label: "The Ember Sands" }
 };
 
 /* Resource kinds: yields and work needed per yield. */
 EW.RESOURCE_DEFS = {
   tree: { hp: 3, yieldItem: "wood", label: "Pine tree" },
   rock: { hp: 3, yieldItem: "stone", label: "Boulder" },
-  bush: { hp: 2, yieldItem: "berry", label: "Berry bush" }
+  bush: { hp: 2, yieldItem: "berry", label: "Berry bush" },
+  cactus: { hp: 2, yieldItem: "cactus", label: "Cactus" }
+};
+
+/* How deep the sand's grip is at a point: 1 inside the Ember Sands,
+   feathering to 0 over ~170px beyond the zone's edge. */
+EW.desertFactor = function (x, y) {
+  var z = EW.ZONES.desert;
+  var dx = Math.max(z.x - x, 0, x - (z.x + z.w));
+  var dy = Math.max(z.y - y, 0, y - (z.y + z.h));
+  var d = Math.sqrt(dx * dx + dy * dy);
+  return d === 0 ? 1 : EW.clamp(1 - d / 170, 0, 1);
+};
+
+/* Distance from a point to the river's centreline, with the river's
+   half-width where the point comes closest. The river is a polyline,
+   so this is exact enough for collision, fishing and the minimap. */
+EW.riverDist = function (world, x, y) {
+  var pts = world.river.pts, best = Infinity, bestHw = 60;
+  for (var i = 0; i < pts.length - 1; i++) {
+    var a = pts[i], b = pts[i + 1];
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var len2 = dx * dx + dy * dy || 1;
+    var t = EW.clamp(((x - a.x) * dx + (y - a.y) * dy) / len2, 0, 1);
+    var d = EW.dist(x, y, a.x + dx * t, a.y + dy * t);
+    if (d < best) { best = d; bestHw = a.hw + (b.hw - a.hw) * t; }
+  }
+  return { d: best, halfW: bestHw };
+};
+
+/* Water depth at a point: 0 dry land, 1 wadeable shallows (the river
+   inside its banks but off the deep channel), 2 deep water that blocks
+   everything that walks. Ponds are all deep, as they have always been. */
+EW.waterDepth = function (world, x, y) {
+  for (var i = 0; i < world.ponds.length; i++) {
+    var pd = world.ponds[i];
+    var dx = (x - pd.x) / pd.rx, dy = (y - pd.y) / pd.ry;
+    if (dx * dx + dy * dy < 0.92) return 2;
+  }
+  var rd = EW.riverDist(world, x, y);
+  if (rd.d < rd.halfW * 0.62) return 2;
+  if (rd.d < rd.halfW) return 1;
+  return 0;
 };
 
 EW.createWorld = function (seed) {
@@ -36,7 +79,10 @@ EW.createWorld = function (seed) {
       { x: 4350, y: 1250, rx: 310, ry: 175 }
     ],
     pond: null, /* alias of ponds[0], filled in below */
+    river: { pts: [] }, // the river: centreline points {x,y,hw} north→south
     patches: [],       // ground colour patches
+    sandPatches: [],   // dune blotches inside the desert
+    desertDeco: [],    // bones and dead trees in the sands {x,y,kind,seed}
     grass: [],         // decorative tufts
     flowers: [],       // decorative flower dots
     flowerPatches: [], // pickable flower clusters {x,y,r,picked,regrow,c,sway}
@@ -44,6 +90,16 @@ EW.createWorld = function (seed) {
     spawn: { x: 2800, y: 2800 }
   };
   world.pond = world.ponds[0];
+
+  /* The river: a meandering centreline down the eastern wilds, born by
+     the north-east pond and wandering south through the highland. */
+  for (var ry = -140; ry <= EW.WORLD_H + 140; ry += 140) {
+    world.river.pts.push({
+      x: 4300 + Math.sin(ry * 0.0011 + 0.7) * 420 + Math.sin(ry * 0.0027) * 130,
+      y: ry,
+      hw: 55 + 14 * Math.sin(ry * 0.0019 + 2.0)
+    });
+  }
 
   var i, x, y;
 
@@ -77,6 +133,32 @@ EW.createWorld = function (seed) {
   }
   for (i = 0; i < 380; i++) {
     world.flowers.push({ x: rng() * EW.WORLD_W, y: rng() * EW.WORLD_H, c: rng() });
+  }
+  /* A green fringe around the desert pond — the oasis. */
+  for (i = 0; i < 150; i++) {
+    var oa = rng() * Math.PI * 2, orad = EW.randRange(rng, 1.08, 1.5);
+    world.grass.push({
+      x: world.ponds[0].x + Math.cos(oa) * world.ponds[0].rx * orad,
+      y: world.ponds[0].y + Math.sin(oa) * world.ponds[0].ry * orad,
+      s: EW.randRange(rng, 0.8, 1.5), lean: EW.randRange(rng, -0.3, 0.3)
+    });
+  }
+  /* Tufts and dots that would land in water or deep sand are flagged
+     once here so the renderer can skip them without thinking. */
+  function decorHide(x, y) {
+    if (EW.waterDepth(world, x, y) > 0) return true;
+    return EW.desertFactor(x, y) > 0.5 && EW.pondRadius(world, x, y) > 1.45;
+  }
+  for (i = 0; i < world.grass.length; i++) world.grass[i].hide = decorHide(world.grass[i].x, world.grass[i].y);
+  for (i = 0; i < world.flowers.length; i++) world.flowers[i].hide = decorHide(world.flowers[i].x, world.flowers[i].y);
+  /* Dune blotches: the desert's own ground texture. */
+  for (i = 0; i < 240; i++) {
+    world.sandPatches.push({
+      x: EW.randRange(rng, EW.ZONES.desert.x + 30, EW.ZONES.desert.x + EW.ZONES.desert.w - 30),
+      y: EW.randRange(rng, EW.ZONES.desert.y + 30, EW.ZONES.desert.y + EW.ZONES.desert.h - 30),
+      r: EW.randRange(rng, 40, 160),
+      tone: rng()
+    });
   }
   /* Stars are screen-space; precomputed once. */
   for (i = 0; i < 130; i++) {
@@ -128,6 +210,10 @@ EW.createWorld = function (seed) {
       x = cand.x; y = cand.y;
       if (!farFromSpawn(x, y, 130)) continue;
       if (inPond(x, y, 26)) continue;
+      if (EW.waterDepth(world, x, y) > 0) continue;
+      var dfac = EW.desertFactor(x, y);
+      if ((kind === "tree" || kind === "bush") && dfac > 0.4) continue;
+      if (kind === "cactus" && dfac < 0.6) continue;
       var ok = true;
       for (var j = 0; j < world.resources.length; j++) {
         if (EW.dist(x, y, world.resources[j].x, world.resources[j].y) < 64) { ok = false; break; }
@@ -142,9 +228,55 @@ EW.createWorld = function (seed) {
     }
   }
 
+  function cactusSpot() {
+    return {
+      x: EW.randRange(rng, EW.ZONES.desert.x + 90, EW.ZONES.desert.x + EW.ZONES.desert.w - 90),
+      y: EW.randRange(rng, EW.ZONES.desert.y + 90, EW.ZONES.desert.y + EW.ZONES.desert.h - 90)
+    };
+  }
+
   place("tree", 300, 26, treeSpot);
   place("rock", 170, 24, rockSpot);
   place("bush", 130, 20, bushSpot);
+  place("cactus", 46, 14, cactusSpot);
+
+  /* A few pines crowd the oasis shore — green reads as life out there. */
+  var otPlaced = 0, otGuard = 0;
+  while (otPlaced < 6 && otGuard < 400) {
+    otGuard++;
+    var oAng = rng() * Math.PI * 2, oRad = EW.randRange(rng, 1.3, 1.75);
+    var ox = world.ponds[0].x + Math.cos(oAng) * world.ponds[0].rx * oRad;
+    var oy = world.ponds[0].y + Math.sin(oAng) * world.ponds[0].ry * oRad;
+    if (EW.waterDepth(world, ox, oy) > 0) continue;
+    var oOk = true;
+    for (var oj = 0; oj < world.resources.length; oj++) {
+      if (EW.dist(ox, oy, world.resources[oj].x, world.resources[oj].y) < 64) { oOk = false; break; }
+    }
+    if (!oOk) continue;
+    world.resources.push({
+      kind: "tree", x: ox, y: oy, r: 26, hp: 3, maxHp: 3, regrow: 0,
+      sway: rng() * Math.PI * 2, scale: EW.randRange(rng, 0.9, 1.25)
+    });
+    otPlaced++;
+  }
+
+  /* What the sands keep: bleached bones and trees that lost. */
+  var decoKinds = ["bones", "deadtree"];
+  var dcPlaced = 0, dcGuard = 0;
+  while (dcPlaced < 26 && dcGuard < 26 * 60) {
+    dcGuard++;
+    var dcx = EW.randRange(rng, EW.ZONES.desert.x + 70, EW.ZONES.desert.x + EW.ZONES.desert.w - 70);
+    var dcy = EW.randRange(rng, EW.ZONES.desert.y + 70, EW.ZONES.desert.y + EW.ZONES.desert.h - 70);
+    if (EW.waterDepth(world, dcx, dcy) > 0) continue;
+    if (EW.pondRadius(world, dcx, dcy) < 1.25) continue;
+    var dcOk = true;
+    for (var dj = 0; dj < world.resources.length; dj++) {
+      if (EW.dist(dcx, dcy, world.resources[dj].x, world.resources[dj].y) < 52) { dcOk = false; break; }
+    }
+    if (!dcOk) continue;
+    world.desertDeco.push({ x: dcx, y: dcy, kind: decoKinds[dcPlaced % 2], seed: rng() * 10 });
+    dcPlaced++;
+  }
 
   /* Pickable flower patches: a held breath of colour in the wilds.
      Picking one steadies the mind; the patch blooms again the next day. */
@@ -155,6 +287,8 @@ EW.createWorld = function (seed) {
     x = fpCand.x; y = fpCand.y;
     if (!farFromSpawn(x, y, 110)) continue;
     if (inPond(x, y, 34)) continue;
+    if (EW.waterDepth(world, x, y) > 0) continue;
+    if (EW.desertFactor(x, y) > 0.4) continue;
     var fpOk = true;
     for (var fj = 0; fj < world.resources.length; fj++) {
       if (EW.dist(x, y, world.resources[fj].x, world.resources[fj].y) < 46) { fpOk = false; break; }
@@ -206,14 +340,10 @@ EW.nearestFire = function (world, x, y, range) {
   return best;
 };
 
-/* Is the point standing in any pond? (blocks movement, looks nice) */
+/* Is the point in deep water — a pond, or the river's channel?
+   (blocks movement, looks nice) */
 EW.inWater = function (world, x, y) {
-  for (var i = 0; i < world.ponds.length; i++) {
-    var pd = world.ponds[i];
-    var dx = (x - pd.x) / pd.rx, dy = (y - pd.y) / pd.ry;
-    if (dx * dx + dy * dy < 0.92) return true;
-  }
-  return false;
+  return EW.waterDepth(world, x, y) === 2;
 };
 
 /* The pond whose shoreline is closest to the point, with its normalised

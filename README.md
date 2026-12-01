@@ -16,7 +16,8 @@
 | Hold `E` | Gather from the nearest tree, boulder or berry bush |
 | Hold `E` near a flower patch | Pick flowers (+12 sanity; the patch blooms again tomorrow) |
 | Hold `E` near a lit campfire, carrying raw meat/fish | Cook it into a proper meal (cooked meat +55 food, cooked fish +45) |
-| Hold `E` on a pond bank (either pond) | Cast a line; when the bobber splashes and a `!` pops, strike with `Space` / click to hook the fish |
+| Hold `E` on a pond or river bank | Cast a line; when the bobber splashes and a `!` pops, strike with `Space` / click to hook the fish |
+| Hold `E` near a cactus (desert) | Harvest cactus fruit (+18 food) — the spines bite back about one time in three |
 | Hold `E` near a campfire (nothing to cook) | Feed it a log (+fuel) |
 | Mouse click / `Space` | Attack toward the cursor / facing — the same swing hunts deer and rabbits |
 | `F` | Eat your best food (cooked > berries > raw) |
@@ -27,11 +28,17 @@
 
 **The loop:** chop wood and chip stone by day → hunt deer and rabbits, or fish the ponds, for real food → cook it by the fire → craft a campfire before dusk and wall off your camp → keep the fire fed at night → spear the wolves that come for you → survive one more day than yesterday.
 
-**The wilds:** a 5600×5600 wilderness of named regions — the dense north-west **Pinewood**, the central **Berry Belt**, your spawn clearing in the **Home Meadow**, the stone-rich south-east **Highland**, and **two fishing ponds**. A live **minimap** (top right) shows the regions, both ponds, your lit campfires and you.
+**The wilds:** a 5600×5600 wilderness of named regions — the dense north-west **Pinewood**, the central **Berry Belt**, your spawn clearing in the **Home Meadow**, the stone-rich south-east **Highland**, the south-west **Ember Sands**, **two fishing ponds**, and a **river** that meanders down the eastern wilds from the north-east pond to the southern highland. A live **minimap** (top right) shows the regions, the ponds, the river, your lit campfires and you.
 
-**New here?** A guide panel after the title screen walks through the goal, the loop and every control. In game, a **first-steps checklist** (top left) ticks off moving, gathering, eating, fire-crafting and surviving a first night as you really do them; **contextual hints** appear once each, exactly when they matter (dusk is coming and you have no fire, your mind is fraying, the first rain, your first pond bank, the evening before a full moon); and the **H** help overlay recaps every system — weather, sanity, fishing, hunting, walls and the full-moon rules.
+**The river & the sands:** the river's deep channel blocks everything that walks — you, wolves, deer alike — while its shallows can be waded at half pace, and its banks fish exactly like a pond's. The Ember Sands are the desert bargain: a scorching sun by day that drains health away from water, a night cold half again as bitter as the meadow's, cacti that feed you (and prick you), bleached bones, dead trees — and one green oasis around the south-west pond.
 
-Survival systems: health, hunger & **sanity** bars, a 4-minute day/night cycle (day → dusk → night → dawn), night cold that drains health away from firelight, campfire warmth that heals, resource regrowth, and escalating wolf packs each night — plus rolling **weather**: rain fronts that make hunger bite harder and fires burn faster (but the fish bite quicker), with lightning and thunder; **wildlife** that grazes, bolts and drops meat; **fishing** with a bite window; **cooking**; and player-built **wooden walls** that block wolves until they chew through.
+**A living world:** the wilds no longer wait for you. Wolves hunt deer and rabbits through the night — sprinting them down as the chase tires the prey — and a wolf that has eaten its fill will leave you alone; its kill drops meat you can scavenge. Herds breed back toward their caps, youngsters born small and growing, and every day the berry thickets and flower drifts seed a few new plants at their edges.
+
+**Fog:** weather now rolls fog in as well as rain, thickest at dawn — a white tide that shrinks every light's circle and frays the mind a little faster, until it lifts.
+
+**New here?** A guide panel after the title screen walks through the goal, the loop and every control. In game, a **first-steps checklist** (top left) ticks off moving, gathering, eating, fire-crafting and surviving a first night as you really do them; **contextual hints** appear once each, exactly when they matter (dusk is coming and you have no fire, your mind is fraying, the first rain, your first open water, your first steps into the Ember Sands, the first fog, the evening before a full moon); and the **H** help overlay recaps every system — weather, the river, the desert, the living world, sanity, fishing, hunting, walls and the full-moon rules.
+
+Survival systems: health, hunger & **sanity** bars, a 4-minute day/night cycle (day → dusk → night → dawn), night cold that drains health away from firelight, campfire warmth that heals, resource regrowth, and escalating wolf packs each night — plus rolling **weather**: rain fronts that make hunger bite harder and fires burn faster (but the fish bite quicker), with lightning and thunder, and fog that closes the world in; **wildlife** that grazes, bolts, tires, breeds and drops meat; **fishing** with a bite window; **cooking**; and player-built **wooden walls** that block wolves until they chew through.
 
 **Sanity & the full moon:** your mind is the third hunger. Darkness away from firelight, soaking rain, wolves at your heels and a failing body all fray it; firelight, hot cooked food and picked flowers restore it. Under 30 sanity, **shadow creatures** gather at the edge of sight and drift in — their claws hurt less than a wolf's bite, and unravelling one clears your head; recover past 50 and they fade away. And every third night the **full moon** rises: the night brightens, your sanity frays faster, and the wolf pack runs bigger, quicker and red-eyed, far less afraid of your fire.
 
@@ -50,10 +57,10 @@ game/              the playable game — plain static files, zero network reques
   index.html
   css/style.css
   js/util.js       seeded RNG, helpers, and the full WebAudio soundscape (synth sfx + ambient engine)
-  js/world.js      zoned world generation (regions, two ponds), resources, campfires, built walls
-  js/entities.js   wolves (and the Alpha), huntable wildlife, shadow creatures, pickups and particles
-  js/render.js     canvas drawing, weather, the day/night lighting pass, and the minimap
-  js/main.js       simulation, weather, sanity, the full moon & the Alpha, fishing, cooking, crafting, the death tally, input, HUD, tutorial & hints
+  js/world.js      zoned world generation (regions, two ponds, the river, the desert), resources, campfires, built walls
+  js/entities.js   wolves (and the Alpha) that hunt real prey, breeding wildlife, spreading plants, shadow creatures, pickups and particles
+  js/render.js     canvas drawing, weather (incl. fog), the day/night lighting pass, and the minimap
+  js/main.js       simulation, weather (rain & fog), sanity, desert heat and cold, the full moon & the Alpha, fishing, cooking, crafting, the death tally, input, HUD, tutorial & hints
 screenshots/       real renders of the game running
 dossier.json       generated by main.ts via the kit's buildDossier
 ```
