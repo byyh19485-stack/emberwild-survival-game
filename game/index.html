@@ -37,6 +37,22 @@
     </div>
 
     <div id="toast"></div>
+    <div id="hint-toast"></div>
+
+    <canvas id="minimap" width="148" height="148" title="Map of the wilds"></canvas>
+    <button id="help-btn" title="Help (H)">?</button>
+
+    <div id="quest-panel">
+      <div class="quest-title">🌱 First steps</div>
+      <ul id="quest-list">
+        <li data-q="move"><span class="qbox">☐</span> Move with <b>W A S D</b></li>
+        <li data-q="wood"><span class="qbox">☐</span> Hold <b>E</b> by a tree — gather 3 wood <span class="qcount"></span></li>
+        <li data-q="eat"><span class="qbox">☐</span> Eat something (<b>F</b>)</li>
+        <li data-q="fire"><span class="qbox">☐</span> Craft &amp; light a campfire</li>
+        <li data-q="night"><span class="qbox">☐</span> Survive your first night</li>
+      </ul>
+      <div id="quest-done" class="hidden">🎉 You know the wilds now — survive!</div>
+    </div>
 
     <div id="inventory">
       <div class="inv-chip" title="Wood">🪵 <b id="inv-wood">0</b></div>
@@ -59,7 +75,7 @@
       <button class="craft-btn" id="eat-btn">🍽 Eat<br><small>key F · no food</small></button>
     </div>
 
-    <div id="hint">WASD — move &nbsp;·&nbsp; Hold E — gather · pick flowers · cook · fish · feed fire &nbsp;·&nbsp; Click / Space — attack (strike when a fish bites!) &nbsp;·&nbsp; F — eat</div>
+    <div id="hint">WASD — move &nbsp;·&nbsp; Hold E — gather · pick flowers · cook · fish · feed fire &nbsp;·&nbsp; Click / Space — attack (strike when a fish bites!) &nbsp;·&nbsp; F — eat &nbsp;·&nbsp; H — help</div>
     <div id="score-line">Wolves repelled: 0 · 🦌 Hunted: 0</div>
   </div>
 
@@ -79,7 +95,39 @@
       Hunt deer, fish the pond, cook by the fire, raise walls — and mind the rain: it feeds the fish and starves you.<br>
       Guard your mind, too: darkness, rain and wolves fray it, and a frayed mind lets the shadows in.<br>
       Firelight, hot food and flowers restore it. Every third night, the full moon drives the pack wild.</p>
-      <button id="start-btn">Start surviving</button>
+      <button id="start-btn">Begin</button>
+    </div>
+  </div>
+
+  <div id="guide-screen" class="hidden">
+    <div class="death-card guide-card">
+      <h1>🌲 How to survive</h1>
+      <p><b>Goal:</b> live as many days as you can. There is no winning — only lasting one more night than yesterday.</p>
+      <p class="loop-line">🌲 <b>Gather</b> by day → 🔨 <b>Craft</b> a campfire → 🔥 <b>Light the fire</b> before dark → 🌙 <b>Survive the night</b> → repeat</p>
+      <table class="guide-table">
+        <tr><td><b>W A S D</b> / arrows</td><td>Move</td><td><b>Hold E</b></td><td>Gather · pick flowers · cook · fish · feed the fire</td></tr>
+        <tr><td><b>Click / Space</b></td><td>Attack (also strikes a biting fish)</td><td><b>F</b></td><td>Eat your best food</td></tr>
+        <tr><td><b>H</b> or <b>?</b></td><td>Help &amp; feature guide</td><td><b>R</b></td><td>Restart after death</td></tr>
+      </table>
+      <p class="small">Watch three bars: <b>HP</b>, <b>FOOD</b> and <b>MIND</b>. Night cold and hunger drain HP; darkness, rain and wolves fray your MIND — firelight, cooked food and flowers restore it. The map (top right) shows the pinewood, the berry belt, the rocky highland and both ponds. A short list of first steps will guide you in game.</p>
+      <button id="guide-start-btn">Start surviving</button>
+    </div>
+  </div>
+
+  <div id="help-screen" class="hidden">
+    <div class="death-card guide-card">
+      <h1>📖 Surviving the Emberwild</h1>
+      <table class="guide-table">
+        <tr><td>☀ <b>Day / night</b></td><td>A day lasts 4 minutes. At night you freeze away from firelight, and wolves hunt. Campfires heal you and hold wolves back.</td></tr>
+        <tr><td>🌧 <b>Weather</b></td><td>Rain fronts roll in: hunger drains faster and fires burn quicker — but fish bite sooner. Lightning included.</td></tr>
+        <tr><td>🧠 <b>Sanity (MIND)</b></td><td>Darkness, rain, wolves and low HP fray it. Firelight (+), cooked food (+10), berries (+4) and picked flowers (+12) restore it. Under 30, shadow creatures drift in; banish them or recover past 50.</td></tr>
+        <tr><td>🌕 <b>Full moon</b></td><td>Every 3rd night: brighter dark, faster sanity drain, and a bigger, faster, red-eyed wolf pack that fears fire less.</td></tr>
+        <tr><td>🎣 <b>Fishing</b></td><td>Stand on a pond bank and hold <b>E</b> to cast. When the bobber splashes and a <b>!</b> pops, strike with <b>Space</b>/click. Cook fish by a fire.</td></tr>
+        <tr><td>🦌 <b>Hunting</b></td><td>Deer and rabbits graze and bolt when you near. Your swing hunts them; walk over the meat, cook it by a fire (hold <b>E</b>).</td></tr>
+        <tr><td>🧱 <b>Walls</b></td><td>Craft a wooden wall (4 wood) to block wolves — they will chew through it (80 HP), buying you time.</td></tr>
+        <tr><td>🗺 <b>The wilds</b></td><td>Pinewood (NW, trees), Berry Belt (centre band), Home Meadow (spawn), the Highland (SE, stone) and two ponds. The minimap shows terrain, ponds, your fires and you.</td></tr>
+      </table>
+      <button id="help-close-btn">Back to the wilds (H)</button>
     </div>
   </div>
 </div>

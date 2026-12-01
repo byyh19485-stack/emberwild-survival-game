@@ -793,8 +793,9 @@ EW.render = function (state) {
   ctx.strokeStyle = "rgba(52,66,36,0.5)"; ctx.lineWidth = 5;
   ctx.strokeRect(2, 2, EW.WORLD_W - 4, EW.WORLD_H - 4);
 
-  /* ---- pond: wobbly sand shore, two-tone water, living shimmer ---- */
-  var pond = world.pond;
+  /* ---- ponds: wobbly sand shore, two-tone water, living shimmer ---- */
+  for (var pondIdx = 0; pondIdx < world.ponds.length; pondIdx++) {
+  var pond = world.ponds[pondIdx];
   function pondPath(scale, wobble, seed) {
     ctx.beginPath();
     var n = 26;
@@ -850,6 +851,8 @@ EW.render = function (state) {
     }
     ctx.globalAlpha = 1;
   }
+
+  } /* end pond loop */
 
   /* ---- grass: three blades a tuft, breathing with the wind ---- */
   var gust = Math.sin(t * 0.6) * 0.5 + Math.sin(t * 1.7) * 0.2;
@@ -1144,4 +1147,52 @@ EW.render = function (state) {
     for (var gy3 = -goy; gy3 < EW.VIEW_H; gy3 += 256)
       ctx.drawImage(gt, gx3, gy3);
   ctx.globalAlpha = 1;
+};
+
+/* ---- minimap: the whole wilds on a postcard ----
+   Terrain blocks from EW.ZONES, blue for the ponds, a warm dot for every
+   lit campfire, and a white arrow for the player. Drawn on its own small
+   canvas so it stays crisp over the painted scene. */
+EW.drawMinimap = function (state, mctx, size) {
+  var world = state.world;
+  var s = size / EW.WORLD_W;
+  mctx.clearRect(0, 0, size, size);
+  mctx.fillStyle = "#3d4a2a";
+  mctx.fillRect(0, 0, size, size);
+  function rect(z, col) {
+    mctx.fillStyle = col;
+    mctx.fillRect(z.x * s, z.y * s, z.w * s, z.h * s);
+  }
+  rect(EW.ZONES.forest, "rgba(30,50,24,0.9)");
+  rect(EW.ZONES.berry, "rgba(104,116,60,0.5)");
+  rect(EW.ZONES.meadow, "rgba(140,150,92,0.35)");
+  rect(EW.ZONES.highland, "rgba(116,102,78,0.85)");
+  /* ponds */
+  mctx.fillStyle = "#527d84";
+  for (var i = 0; i < world.ponds.length; i++) {
+    var pd = world.ponds[i];
+    mctx.beginPath();
+    mctx.ellipse(pd.x * s, pd.y * s, pd.rx * s, pd.ry * s, 0, 0, Math.PI * 2);
+    mctx.fill();
+  }
+  /* lit campfires */
+  for (i = 0; i < world.fires.length; i++) {
+    var f = world.fires[i];
+    if (f.fuel <= 0) continue;
+    mctx.fillStyle = "#ffb347";
+    mctx.strokeStyle = "rgba(30,16,0,0.8)"; mctx.lineWidth = 1;
+    mctx.beginPath(); mctx.arc(f.x * s, f.y * s, 3, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+  }
+  /* the player: a white arrow on the facing */
+  var p = state.player;
+  var px = p.x * s, py = p.y * s;
+  var ang = Math.atan2(p.facingY, p.facingX);
+  mctx.save();
+  mctx.translate(px, py); mctx.rotate(ang);
+  mctx.fillStyle = "#fff6da";
+  mctx.strokeStyle = "rgba(16,18,10,0.9)"; mctx.lineWidth = 1.2;
+  mctx.beginPath();
+  mctx.moveTo(6.5, 0); mctx.lineTo(-4.5, -4); mctx.lineTo(-2.2, 0); mctx.lineTo(-4.5, 4);
+  mctx.closePath(); mctx.fill(); mctx.stroke();
+  mctx.restore();
 };

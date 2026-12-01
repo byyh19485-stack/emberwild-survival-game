@@ -76,6 +76,14 @@ window.EW = window.EW || {};
       fishing: null,
       hunted: 0, animalTimer: 0, cookAcc: 0,
       camera: { x: 0, y: 0 },
+      /* first-steps tutorial: flags fill in any order, the checklist
+         highlights the first one still open */
+      tutorial: {
+        flags: { move: false, wood: false, eat: false, fire: false, night: false },
+        woodCount: 0, moveDist: 0, celebratedAt: -1
+      },
+      hintsShown: {},
+      helpOpen: false,
       cycleT: 12,            /* start mid-morning of day 1 */
       day: 1,
       time: 0,
@@ -96,9 +104,12 @@ window.EW = window.EW || {};
    "phase-label", "phase-fill", "toast", "inv-wood", "inv-stone", "inv-berry",
    "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish",
    "chip-axe", "chip-spear", "score-line", "death-screen", "death-stats",
-   "craft-fire", "craft-axe", "craft-spear", "craft-wall", "eat-btn"].forEach(function (id) {
+   "craft-fire", "craft-axe", "craft-spear", "craft-wall", "eat-btn",
+   "quest-panel", "quest-done"].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
+  var questLis = document.querySelectorAll("#quest-list li");
+  var minimapCtx = document.getElementById("minimap").getContext("2d");
 
   var toastHandle = null;
   function toast(msg, ms) {
@@ -106,6 +117,81 @@ window.EW = window.EW || {};
     el.toast.style.opacity = "1";
     if (toastHandle) clearTimeout(toastHandle);
     toastHandle = setTimeout(function () { el.toast.style.opacity = "0"; }, ms || 2600);
+  }
+
+  /* ---------- contextual hints ----------
+     One-shot nudges for systems a new player would otherwise never find.
+     Each fires at most once per run, on its own line under the main
+     toast so the two never fight for the same pixels. All copy here. */
+  var hintEl = document.getElementById("hint-toast");
+  var hintHandle = null;
+  function showHint(msg, ms) {
+    hintEl.textContent = msg;
+    hintEl.style.opacity = "1";
+    if (hintHandle) clearTimeout(hintHandle);
+    hintHandle = setTimeout(function () { hintEl.style.opacity = "0"; }, ms || 5600);
+  }
+  var HINTS = [
+    { id: "duskfire",
+      text: "🌇 Night falls in ~30s — craft a campfire (5 wood · 3 stone) and stay in its light!",
+      when: function (s) {
+        if (!(s.cycleT >= 76 && s.cycleT < 110)) return false;
+        for (var i = 0; i < s.world.fires.length; i++) if (s.world.fires[i].fuel > 0) return false;
+        return true;
+      } },
+    { id: "sanity",
+      text: "🧠 Your mind is fraying — firelight, cooked food and picked flowers (hold E) restore sanity.",
+      when: function (s) { return s.player.sanity < 50; } },
+    { id: "rain",
+      text: "🌧 Rain: hunger drains faster and fires burn quicker — but the fish bite sooner.",
+      when: function (s) { return s.weather.kind === "rain"; } },
+    { id: "pond",
+      text: "🎣 A pond bank — hold E to cast a line; strike with Space when the bobber splashes!",
+      when: function (s) { return pondEdgeInfo().near; } },
+    { id: "moon",
+      text: "🌕 Tomorrow night the full moon rises — stock up on food, fuel and walls tonight.",
+      when: function (s) { return s.day % 3 === 2 && s.phaseName === "Dusk"; } }
+  ];
+  function updateHints() {
+    if (!state.started || state.dead || state.helpOpen) return;
+    for (var i = 0; i < HINTS.length; i++) {
+      var h = HINTS[i];
+      if (state.hintsShown[h.id]) continue;
+      if (h.when(state)) { state.hintsShown[h.id] = true; showHint(h.text); break; }
+    }
+  }
+
+  /* ---------- first-steps tutorial ---------- */
+  var QUEST_ORDER = ["move", "wood", "eat", "fire", "night"];
+  function setQuestFlag(name) {
+    var t = state.tutorial;
+    if (t.flags[name]) return;
+    t.flags[name] = true;
+    EW.sfx.pickup();
+  }
+  function syncQuests() {
+    var fl = state.tutorial.flags;
+    var firstOpen = -1, i;
+    for (i = 0; i < QUEST_ORDER.length; i++) if (!fl[QUEST_ORDER[i]]) { firstOpen = i; break; }
+    for (i = 0; i < questLis.length; i++) {
+      var done = !!fl[QUEST_ORDER[i]];
+      questLis[i].classList.toggle("done", done);
+      questLis[i].classList.toggle("current", i === firstOpen);
+      questLis[i].querySelector(".qbox").textContent = done ? "☑" : "☐";
+    }
+    var countEl = questLis[1].querySelector(".qcount");
+    if (countEl) countEl.textContent = fl.wood ? "" : "(" + Math.min(3, state.tutorial.woodCount) + "/3)";
+    var allDone = firstOpen === -1;
+    el["quest-done"].classList.toggle("hidden", !allDone);
+    var panel = el["quest-panel"];
+    if (allDone && state.tutorial.celebratedAt >= 0) {
+      var since = state.time - state.tutorial.celebratedAt;
+      panel.classList.toggle("fade", since > 5);
+      panel.classList.toggle("gone", since > 6.2);
+    } else {
+      panel.classList.remove("fade");
+      panel.classList.remove("gone");
+    }
   }
 
   function syncHud() {
@@ -153,6 +239,7 @@ window.EW = window.EW || {};
       ? nf.icon + " Eat " + nf.label + "<br><small>key F · +" + nf.gain + " food</small>"
       : "🍽 Eat<br><small>key F · no food</small>";
     if (eatHtml !== syncHud._eatHtml) { syncHud._eatHtml = eatHtml; el["eat-btn"].innerHTML = eatHtml; }
+    syncQuests();
   }
 
   /* ---------- actions ---------- */
@@ -160,6 +247,8 @@ window.EW = window.EW || {};
     if (state.dead) return;
     state.player.hp = 0;
     state.dead = true;
+    state.helpOpen = false;
+    document.getElementById("help-screen").classList.add("hidden");
     el["death-stats"].textContent = statsText ||
       ("You survived " + state.day + (state.day === 1 ? " day" : " days") +
        ", repelled " + state.wolvesRepelled + (state.wolvesRepelled === 1 ? " wolf" : " wolves") +
@@ -185,6 +274,7 @@ window.EW = window.EW || {};
     var f = nextFood();
     if (!f) { toast("No food — hunt, fish or pick berries.", 1800); return; }
     state.inv[f.key]--;
+    setQuestFlag("eat");
     p.food = Math.min(100, p.food + f.gain);
     /* A hot cooked meal settles the mind; berries help a little. */
     if (f.key === "cookedmeat" || f.key === "cookedfish") p.sanity = Math.min(100, p.sanity + 10);
@@ -233,6 +323,7 @@ window.EW = window.EW || {};
       var fx = EW.clamp(p.x + p.facingX * 44, 40, EW.WORLD_W - 40);
       var fy = EW.clamp(p.y + p.facingY * 44, 40, EW.WORLD_H - 40);
       state.world.fires.push({ x: fx, y: fy, fuel: 170, flick: Math.random() * 9 });
+      setQuestFlag("fire");
       EW.sfx.place();
       toast("🔥 Campfire lit — its light keeps wolves and cold away.", 3000);
       EW.spawnParticles(state, fx, fy, { count: 14, color: "spark", speedMin: 20, speedMax: 70, life: 0.7, rise: 40 });
@@ -253,7 +344,8 @@ window.EW = window.EW || {};
 
   function startFishing() {
     var p = state.player, w = state.world;
-    var dx = w.pond.x - p.x, dy = w.pond.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    var pond = EW.nearestPond(w, p.x, p.y).pond;
+    var dx = pond.x - p.x, dy = pond.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
     var bx = p.x + dx / d * 60, by = p.y + dy / d * 60;
     for (var step = 56; step <= 150; step += 8) {
       var cx = p.x + dx / d * step, cy = p.y + dy / d * step;
@@ -380,6 +472,8 @@ window.EW = window.EW || {};
   window.addEventListener("keydown", function (e) {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].indexOf(e.key) >= 0) e.preventDefault();
     keys[e.key.toLowerCase()] = true;
+    if (e.key.toLowerCase() === "h") toggleHelp();
+    if (e.key === "Escape" && state && state.helpOpen) toggleHelp(false);
     if (e.key.toLowerCase() === "f") eatBest();
     if (e.key === " " && state && state.started) {
       /* face the mouse when space-attacking */
@@ -395,7 +489,7 @@ window.EW = window.EW || {};
     mouse.y = (e.clientY - rect.top) * (EW.VIEW_H / rect.height);
   });
   canvas.addEventListener("mousedown", function (e) {
-    if (!state || !state.started || state.dead) return;
+    if (!state || !state.started || state.dead || state.helpOpen) return;
     var rect = canvas.getBoundingClientRect();
     mouse.x = (e.clientX - rect.left) * (EW.VIEW_W / rect.width);
     mouse.y = (e.clientY - rect.top) * (EW.VIEW_H / rect.height);
@@ -415,12 +509,32 @@ window.EW = window.EW || {};
   el["craft-wall"].addEventListener("click", function () { craft("wall"); });
   el["eat-btn"].addEventListener("click", eatBest);
   document.getElementById("restart-btn").addEventListener("click", restart);
+  /* Title → guide → game: the Begin button opens the how-to-survive
+     panel first, so a brand-new player meets the goal, the loop and the
+     controls before the wilds do. */
   document.getElementById("start-btn").addEventListener("click", function () {
     EW.sfx.unlock();
     document.getElementById("title-screen").style.display = "none";
-    state.started = true;
-    toast("☀ Day 1 — gather wood and stone before dark.", 3400);
+    document.getElementById("guide-screen").classList.remove("hidden");
   });
+  document.getElementById("guide-start-btn").addEventListener("click", function () {
+    EW.sfx.unlock();
+    document.getElementById("guide-screen").classList.add("hidden");
+    state.started = true;
+    toast("☀ Day 1 — follow your first steps, and gather before dark.", 3400);
+  });
+
+  /* Help overlay: H, the ? button, or its own close button. Opening it
+     pauses the wilds (update() checks helpOpen). */
+  function toggleHelp(force) {
+    if (!state || !state.started || state.dead) return;
+    var open = force !== undefined ? !!force : !state.helpOpen;
+    state.helpOpen = open;
+    document.getElementById("help-screen").classList.toggle("hidden", !open);
+    EW.sfx.unlock();
+  }
+  document.getElementById("help-btn").addEventListener("click", function () { toggleHelp(); });
+  document.getElementById("help-close-btn").addEventListener("click", function () { toggleHelp(false); });
 
   function restart() {
     state = newState();
@@ -437,11 +551,23 @@ window.EW = window.EW || {};
     var p = state.player;
     state.time += dt;
     if (!state.started || state.dead) return;
+    if (state.helpOpen) return; /* the wilds wait while you read */
 
     /* day cycle */
     var prev = state.cycleT;
     state.cycleT += dt;
-    if (state.cycleT >= CYCLE) { state.cycleT -= CYCLE; state.day++; toast("☀ Day " + state.day + " — you made it through the night.", 3200); }
+    if (state.cycleT >= CYCLE) {
+      state.cycleT -= CYCLE; state.day++;
+      setQuestFlag("night");
+      toast("☀ Day " + state.day + " — you made it through the night.", 3200);
+    }
+    /* first-steps graduation */
+    var tf = state.tutorial.flags;
+    if (state.tutorial.celebratedAt < 0 && tf.move && tf.wood && tf.eat && tf.fire && tf.night) {
+      state.tutorial.celebratedAt = state.time;
+      EW.sfx.catchFish();
+      toast("🎉 First steps complete — you know the wilds now. Survive!", 3800);
+    }
     var ph = phaseAt(state.cycleT);
     state.phaseName = ph.name;
     state.isNight = ph.name === "Night";
@@ -490,6 +616,8 @@ window.EW = window.EW || {};
       if (!blocked(nx, p.y)) p.x = nx;
       if (!blocked(p.x, ny)) p.y = ny;
       p.walkPhase += dt * 11;
+      state.tutorial.moveDist += speed * dt;
+      if (state.tutorial.moveDist > 60) setQuestFlag("move");
     }
 
     /* timers */
@@ -518,6 +646,10 @@ window.EW = window.EW || {};
         target.hp--;
         var item = EW.RESOURCE_DEFS[target.kind].yieldItem;
         state.inv[item]++;
+        if (item === "wood") {
+          state.tutorial.woodCount++;
+          if (state.tutorial.woodCount >= 3) setQuestFlag("wood");
+        }
         EW.sfx.pickup();
         var col = target.kind === "tree" ? "leaf" : (target.kind === "rock" ? "chip" : "berry");
         EW.spawnParticles(state, target.x, target.y - 14, { count: 7, color: col, speedMin: 24, speedMax: 66, life: 0.55 });
@@ -606,7 +738,7 @@ window.EW = window.EW || {};
     if (wth.t <= 0) {
       if (wth.kind === "clear") {
         wth.kind = "rain"; wth.t = EW.randRange(Math.random, 30, 55);
-        toast("🌧 Rain rolls in — hunger grows faster and fires burn quicker.", 3200);
+        /* the rain's first arrival is announced by the hints system */
       } else {
         wth.kind = "clear"; wth.t = EW.randRange(Math.random, 70, 130);
         toast("🌦 The rain passes.", 2200);
@@ -700,6 +832,8 @@ window.EW = window.EW || {};
     /* camera */
     state.camera.x = EW.clamp(p.x - EW.VIEW_W / 2, 0, EW.WORLD_W - EW.VIEW_W);
     state.camera.y = EW.clamp(p.y - EW.VIEW_H / 2, 0, EW.WORLD_H - EW.VIEW_H);
+
+    updateHints();
   }
 
   /* ---------- boot ---------- */
@@ -717,6 +851,7 @@ window.EW = window.EW || {};
     lastTs = ts;
     update(dt);
     EW.render(state);
+    EW.drawMinimap(state, minimapCtx, 148);
     syncHud();
     requestAnimationFrame(frame);
   }
@@ -728,8 +863,10 @@ window.EW = window.EW || {};
     get state() { return state; },
     start: function () {
       document.getElementById("title-screen").style.display = "none";
+      document.getElementById("guide-screen").classList.add("hidden");
       state.started = true;
     },
+    toggleHelp: function (force) { toggleHelp(force); },
     setCycle: function (s) { state.cycleT = s; state.lastPhase = phaseAt(s).name; },
     give: function (item, n) { state.inv[item] = (state.inv[item] || 0) + n; },
     setInv: function (inv) { state.inv = inv; },

@@ -90,7 +90,7 @@ EW.ANIMAL_DEFS = {
   deer:   { hp: 26, r: 15, wander: 42, flee: 158, sense: 118, meat: 2, label: "deer" },
   rabbit: { hp: 8,  r: 9,  wander: 58, flee: 149, sense: 96,  meat: 1, label: "rabbit" }
 };
-EW.ANIMAL_TARGETS = { deer: 5, rabbit: 7 };
+EW.ANIMAL_TARGETS = { deer: 6, rabbit: 9 };
 
 EW.createAnimal = function (kind, x, y) {
   var def = EW.ANIMAL_DEFS[kind];
