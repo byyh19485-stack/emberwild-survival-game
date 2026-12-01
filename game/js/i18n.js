@@ -10,11 +10,20 @@ window.EW = window.EW || {};
 
 EW.STR = {
 en: {
+  "bar.hp": "HP",
   "bar.food": "FOOD",
   "bar.mind": "MIND",
+  "bar.cold": "Freezing",
+  "item.wood": "wood",
+  "item.stone": "stone",
+  "item.pelt": "an Alpha pelt",
+  "toast.needMore": "Not enough: {list}",
+  "toast.fishFar": "🎣 Too far from open water — step closer to the bank.",
+  "toast.fishDeep": "🎣 You're standing in the water — cast from the bank instead.",
+  "hint.face": "🌲 Face a tree, rock or bush and hold E to gather it.",
   "quest.title": "🌱 First steps",
   "quest.move": "Move with <b>W A S D</b>",
-  "quest.wood": "Hold <b>E</b> by a tree — gather 3 wood",
+  "quest.wood": "Face a tree, hold <b>E</b> — gather 3 wood",
   "quest.eat": "Eat something (<b>F</b>)",
   "quest.fire": "Craft & light a campfire",
   "quest.night": "Survive your first night",
@@ -154,8 +163,9 @@ en: {
   "die.cold": "The cold took you on day {d}.",
   "die.heat": "The desert sun took you on day {d}.",
   "die.hunger": "Hunger took you on day {d}.",
-  "death.survived1": "You survived {d} day.",
-  "death.survivedN": "You survived {d} days.",
+  "death.fell": "You fell on day {d}.",
+  "death.survived1": "You survived {d} full day first.",
+  "death.survivedN": "You survived {d} full days first.",
   "death.gathered": "🪵 Gathered: {w} wood · {s} stone · {b} berries",
   "death.line2": "🎣 Fish caught: {f} · 🍖 Meals cooked: {c} · 🔨 Fires & walls built: {n}",
   "death.line3": "🐺 Wolves felled: {w} · 🦌 Hunted: {h} · 👁 Shadows banished: {s}",
@@ -173,11 +183,20 @@ en: {
   "dmg.shadow": "👁 A shadow clawed at you!"
 },
 zh: {
+  "bar.hp": "生命",
   "bar.food": "食物",
   "bar.mind": "理智",
+  "bar.cold": "严寒",
+  "item.wood": "木头",
+  "item.stone": "石头",
+  "item.pelt": "狼王皮",
+  "toast.needMore": "材料不足：{list}",
+  "toast.fishFar": "🎣 离开阔水面太远 — 再往岸边走近一点。",
+  "toast.fishDeep": "🎣 你站在水里了 — 回到岸边再抛竿。",
+  "hint.face": "🌲 面向树木、岩石或灌木，按住 E 采集。",
   "quest.title": "🌱 新手第一步",
   "quest.move": "用 <b>W A S D</b> 移动",
-  "quest.wood": "在树旁按住 <b>E</b> — 采集 3 块木头",
+  "quest.wood": "面向树木按住 <b>E</b> — 采集 3 块木头",
   "quest.eat": "吃点东西（<b>F</b>）",
   "quest.fire": "制作并点燃一堆篝火",
   "quest.night": "活过第一个夜晚",
@@ -233,7 +252,7 @@ zh: {
   "help.close": "回到荒野 (H)",
   "help.body": "<table class=\"guide-table\">" +
     "<tr><td>☀ <b>昼与夜</b></td><td>一天 4 分钟。夜里远离火光会被冻伤，狼群也会出来狩猎。篝火能回血，也能让狼群不敢靠近。</td></tr>" +
-    "<tr><td>🌧 <b>天气</b></td><td>雨幕会不时压境：饥饿消耗更快、篝火烧得更旺 — 但鱼咬钩也更快。附带闪电。<b>雾</b>也会漫起，黎明最浓：所有光圈都会缩小，寂静还会磨损<b>理智</b>。</td></tr>" +
+    "<tr><td>🌧 <b>天气</b></td><td>雨幕会不时压境：饥饿消耗更快、篝火烧得更快、更费柴 — 但鱼咬钩也更快。附带闪电。<b>雾</b>也会漫起，黎明最浓：所有光圈都会缩小，寂静还会磨损<b>理智</b>。</td></tr>" +
     "<tr><td>🌊 <b>河流</b></td><td>一条大河自北向南切开荒野。深水河道能挡住一切行走的生物；浅滩可以蹚过，但会拖慢脚步。在河岸钓鱼和在池塘边完全一样。</td></tr>" +
     "<tr><td>🏜 <b>余烬沙漠</b></td><td>西南的沙漠：白天烈日灼人（持续扣血 — 靠近绿洲的水边能躲），夜里严寒刺骨。仙人掌结着果子（按住 <b>E</b>，+18 食物），但尖刺也会扎人；那里的池塘就是绿洲，四周环绕着绿意。</td></tr>" +
     "<tr><td>🦌 <b>活生生的世界</b></td><td>狼不只猎你，也猎鹿和兔子 — 吃饱的狼不会招惹你，它猎杀的猎物还会掉肉供你捡漏。兽群会繁殖恢复，浆果灌木和花丛每天都会向外蔓延一点。</td></tr>" +
@@ -317,8 +336,9 @@ zh: {
   "die.cold": "寒冷在第 {d} 天带走了你。",
   "die.heat": "沙漠的烈日在第 {d} 天带走了你。",
   "die.hunger": "饥饿在第 {d} 天带走了你。",
-  "death.survived1": "你活过了 {d} 天。",
-  "death.survivedN": "你活过了 {d} 天。",
+  "death.fell": "你倒在了第 {d} 天。",
+  "death.survived1": "此前你完整活过了 {d} 天。",
+  "death.survivedN": "此前你完整活过了 {d} 天。",
   "death.gathered": "🪵 采集：{w} 木 · {s} 石 · {b} 浆果",
   "death.line2": "🎣 钓获：{f} · 🍖 烹饪：{c} · 🔨 建造篝火与木墙：{n}",
   "death.line3": "🐺 击杀狼：{w} · 🦌 猎杀：{h} · 👁 驱散影子：{s}",

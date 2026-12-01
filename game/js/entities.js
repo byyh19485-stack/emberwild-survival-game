@@ -25,8 +25,10 @@ EW.createAlpha = function (x, y, day) {
   w.alpha = true;
   w.frenzy = true;
   w.r = 27;
-  w.hp = w.maxHp = Math.round((30 + day * 4) * 2.6);
-  w.speed = w.speed * 1.08;
+  /* Toughness grows with the days but is capped: the tenth full moon
+     must be no more of a wall than the first — about seven spear hits. */
+  w.hp = w.maxHp = Math.min(120, Math.round((30 + day * 4) * 2.6));
+  w.speed = w.speed * 1.03;
   return w;
 };
 
@@ -34,7 +36,7 @@ EW.createAlpha = function (x, y, day) {
    night the pack runs bigger, faster and braver — frenzied, red-eyed,
    and far less afraid of the fire. */
 EW.spawnWolfPack = function (state) {
-  var want = state.fullMoon ? Math.min(3 + state.day, 8) : Math.min(2 + state.day, 6);
+  var want = state.fullMoon ? Math.min(3 + state.day, 6) : Math.min(2 + state.day, 6);
   var alive = 0, i;
   for (i = 0; i < state.wolves.length; i++) if (!state.wolves[i].dead) alive++;
   if (alive >= want) return;
@@ -137,9 +139,10 @@ EW.updateWolves = function (state, dt) {
         EW.spawnParticles(state, prey.x, prey.y, { count: 12, color: "chip", speedMin: 24, speedMax: 70, life: 0.6 });
       }
     }
-    /* Bite the player — a fed wolf, digesting, does not bother. */
+    /* Bite the player — a fed wolf, digesting, does not bother. The
+       Alpha's jaws are slower to reset: a real window to answer back. */
     if (!fleeing && d < w.r + 19 && w.biteCd <= 0 && !state.dead && w.fedT <= 0) {
-      w.biteCd = 0.95;
+      w.biteCd = w.alpha ? 1.3 : 0.95;
       state.damagePlayer(w.alpha ? 10 : (w.frenzy ? 10 : 8),
         w.alpha ? EW.t("dmg.alpha") : (w.frenzy ? EW.t("dmg.frenzy") : EW.t("dmg.wolf")));
     }

@@ -110,7 +110,7 @@ window.EW = window.EW || {};
    "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish", "inv-pelt", "inv-cactus",
    "chip-axe", "chip-spear", "chip-cloak", "score-line", "death-screen", "death-stats",
    "craft-fire", "craft-axe", "craft-spear", "craft-wall", "craft-cloak", "eat-btn",
-   "quest-panel", "quest-done"].forEach(function (id) {
+   "quest-panel", "quest-done", "cold-chip"].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
   var questLis = document.querySelectorAll("#quest-list li");
@@ -154,7 +154,9 @@ window.EW = window.EW || {};
     { id: "fog", key: "hint.fog",
       when: function (s) { return s.weather.kind === "fog"; } },
     { id: "moon", key: "hint.moon",
-      when: function (s) { return s.day % 3 === 2 && s.phaseName === "Dusk"; } }
+      when: function (s) { return s.day % 3 === 2 && s.phaseName === "Dusk"; } },
+    { id: "face", key: "hint.face",
+      when: function (s) { return s.time > 25 && !s.tutorial.flags.wood; } }
   ];
   function updateHints() {
     if (!state.started || state.dead || state.helpOpen) return;
@@ -232,14 +234,25 @@ window.EW = window.EW || {};
       (state.player.sanity < 25 ? "#c9a2ff" : "#bfe3c0"));
 
     function afford(btn, cost, owned) {
-      var ok = !owned && state.inv.wood >= (cost.wood || 0) && state.inv.stone >= (cost.stone || 0);
-      btn.disabled = !ok;
+      if (owned) { btn.disabled = true; btn.classList.remove("cant-afford"); return; }
+      var ok = state.inv.wood >= (cost.wood || 0) && state.inv.stone >= (cost.stone || 0);
+      /* Unaffordable is not disabled: the button stays clickable so a
+         press can explain what is missing (see craftDenied). */
+      btn.disabled = false;
+      btn.classList.toggle("cant-afford", !ok);
     }
     afford(el["craft-fire"], RECIPES.fire, false);
     afford(el["craft-axe"], RECIPES.axe, p.hasAxe);
     afford(el["craft-spear"], RECIPES.spear, p.hasSpear);
     afford(el["craft-wall"], RECIPES.wall, false);
-    el["craft-cloak"].disabled = p.hasCloak || state.inv.alphapelt < 1;
+    el["craft-cloak"].disabled = p.hasCloak;
+    el["craft-cloak"].classList.toggle("cant-afford", !p.hasCloak && state.inv.alphapelt < 1);
+    /* ❄ while the night cold is actively biting HP away */
+    var coldChip = el["cold-chip"];
+    if (coldChip) {
+      coldChip.classList.toggle("hidden", !state.freezing);
+      if (state.freezing) coldChip.textContent = "❄ " + EW.t("bar.cold");
+    }
     var nf = nextFood();
     el["eat-btn"].disabled = !(nf && p.food < 99);
     var eatHtml = nf
@@ -359,7 +372,11 @@ window.EW = window.EW || {};
     var st = state.stats;
     var lines = [];
     if (causeText) lines.push(causeText);
-    lines.push(EW.t(state.day === 1 ? "death.survived1" : "death.survivedN", { d: state.day }));
+    /* The day you fall on is not a day survived: the cause lines name
+       it already; without one, name it here — then credit only the
+       days that were lived through whole. */
+    if (!causeText) lines.push(EW.t("death.fell", { d: state.day }));
+    if (state.day > 1) lines.push(EW.t(state.day - 1 === 1 ? "death.survived1" : "death.survivedN", { d: state.day - 1 }));
     lines.push(EW.t("death.gathered", { w: st.wood, s: st.stone, b: st.berry }));
     lines.push(EW.t("death.line2", { f: st.fish, c: st.cooked, n: st.built }));
     lines.push(EW.t("death.line3", { w: state.wolvesRepelled, h: state.hunted, s: state.shadowsBanished }) +
@@ -414,11 +431,32 @@ window.EW = window.EW || {};
     return "ok";
   }
 
+  /* A craft that cannot be paid for must say so: shake the button and
+     name what is missing, instead of dying in silence. */
+  function craftDenied(kind, missing) {
+    var btn = el["craft-" + kind];
+    if (btn) {
+      btn.classList.remove("shake");
+      void btn.offsetWidth; /* restart the animation */
+      btn.classList.add("shake");
+      setTimeout(function () { btn.classList.remove("shake"); }, 450);
+    }
+    EW.sfx.click();
+    toast(EW.t("toast.needMore", { list: missing.join(" · ") }), 2600);
+  }
+  function missingList(cost) {
+    var miss = [];
+    if (state.inv.wood < (cost.wood || 0)) miss.push(EW.t("item.wood") + " ×" + ((cost.wood || 0) - state.inv.wood));
+    if (state.inv.stone < (cost.stone || 0)) miss.push(EW.t("item.stone") + " ×" + ((cost.stone || 0) - state.inv.stone));
+    return miss;
+  }
+
   function craft(kind) {
     var p = state.player, cost = RECIPES[kind];
     /* The Alpha Cloak is paid in pelts, not wood and stone. */
     if (kind === "cloak") {
-      if (p.hasCloak || state.inv.alphapelt < 1) return;
+      if (p.hasCloak) return;
+      if (state.inv.alphapelt < 1) { craftDenied("cloak", [EW.t("item.pelt") + " ×1"]); return; }
       state.inv.alphapelt--;
       p.hasCloak = true;
       EW.sfx.craft();
@@ -426,7 +464,7 @@ window.EW = window.EW || {};
       EW.spawnParticles(state, p.x, p.y - 8, { count: 12, color: "shade", speedMin: 20, speedMax: 60, life: 0.7, rise: 16 });
       return;
     }
-    if (state.inv.wood < cost.wood || state.inv.stone < cost.stone) return;
+    if (state.inv.wood < cost.wood || state.inv.stone < cost.stone) { craftDenied(kind, missingList(cost)); return; }
     if (kind === "axe" && p.hasAxe) return;
     if (kind === "spear" && p.hasSpear) return;
     if (kind === "wall") {
@@ -484,15 +522,29 @@ window.EW = window.EW || {};
     var p = state.player;
     var pr = EW.pondRadius(state.world, p.x, p.y);
     var rd = EW.riverDist(state.world, p.x, p.y);
-    var riverNear = rd.d < rd.halfW + 72 && rd.d > rd.halfW * 0.4;
-    return { near: (pr > 0.97 && pr < 1.34) || riverNear, pr: pr, river: riverNear };
+    /* The castable band is generous on purpose: anywhere a person
+       standing at the water's edge would expect a cast to work —
+       the outer bank of a bend included, and the shallows themselves. */
+    var riverNear = rd.d < rd.halfW + 120 && rd.d > rd.halfW * 0.2;
+    var near = (pr > 0.78 && pr < 1.8) || riverNear;
+    /* Close enough that a player would try — and be told why not. */
+    var nearish = !near && ((pr >= 1.8 && pr < 2.6) || (rd.d >= rd.halfW + 120 && rd.d < rd.halfW + 280));
+    var tooDeep = !near && ((pr > 0.3 && pr <= 0.78) || rd.d <= rd.halfW * 0.2);
+    return { near: near, pr: pr, river: riverNear, nearish: nearish, tooDeep: tooDeep };
+  }
+
+  /* A cast attempt that cannot work, with the reason attached. */
+  function fishTryInfo() {
+    var info = pondEdgeInfo();
+    info.explain = !info.near && (info.nearish || info.tooDeep);
+    return info;
   }
 
   function startFishing() {
     var p = state.player, w = state.world;
     var info = pondEdgeInfo();
     var ax, ay, isRiver = false;
-    if (info.pr < 1.34) {
+    if (info.pr < 1.8) {
       var pond = EW.nearestPond(w, p.x, p.y).pond;
       ax = pond.x; ay = pond.y;
     } else {
@@ -507,7 +559,7 @@ window.EW = window.EW || {};
     }
     var dx = ax - p.x, dy = ay - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
     var bx = p.x + dx / d * 60, by = p.y + dy / d * 60;
-    for (var step = 40; step <= 190; step += 8) {
+    for (var step = 40; step <= 260; step += 8) {
       var cx = p.x + dx / d * step, cy = p.y + dy / d * step;
       var deep = isRiver ? EW.waterDepth(w, cx, cy) === 2 : EW.pondRadius(w, cx, cy) < 0.88;
       if (deep) { bx = cx; by = cy; break; }
@@ -568,6 +620,28 @@ window.EW = window.EW || {};
     p.attackT = 0.28;
     var dmg = p.hasSpear ? 17 : (p.hasAxe ? 11 : 6);
     var range = (p.hasSpear ? 62 : 52) * 1.1;
+    /* Aim assist for real hands: if anything hostile is inside the
+       swing's reach and within ±75° of the facing, the swing snaps to
+       the nearest of them — a circling Alpha can no longer slip
+       between the keyboard's facing and the spear. */
+    (function () {
+      var best = null, bestD = Infinity, i2;
+      function consider(o) {
+        if (o.dead) return;
+        var d = EW.dist(p.x, p.y, o.x, o.y);
+        if (d > range + o.r + 14) return;
+        var dot = ((o.x - p.x) * p.facingX + (o.y - p.y) * p.facingY) / (d || 1);
+        if (dot < 0.26 || d >= bestD) return;
+        bestD = d; best = o;
+      }
+      for (i2 = 0; i2 < state.wolves.length; i2++) consider(state.wolves[i2]);
+      for (i2 = 0; i2 < state.animals.length; i2++) consider(state.animals[i2]);
+      for (i2 = 0; i2 < state.shadows.length; i2++) consider(state.shadows[i2]);
+      if (best) {
+        var bd = EW.dist(p.x, p.y, best.x, best.y) || 1;
+        p.facingX = (best.x - p.x) / bd; p.facingY = (best.y - p.y) / bd;
+      }
+    })();
     var hitAny = false;
     for (var i = 0; i < state.wolves.length; i++) {
       var w = state.wolves[i];
@@ -809,9 +883,13 @@ window.EW = window.EW || {};
     if (!state.started || state.dead) return;
     if (state.helpOpen) return; /* the wilds wait while you read */
 
-    /* day cycle */
-    var prev = state.cycleT;
-    state.cycleT += dt;
+    /* day cycle — day one runs long: its daylight stretches by half,
+       so a first-time player can learn the steps and still light a
+       fire before dark. Only the cycle clock slows; hunger, weather
+       and the wilds keep real time. */
+    var cdt = dt;
+    if (state.day === 1 && state.cycleT < 110) cdt = dt * (110 / 165);
+    state.cycleT += cdt;
     if (state.cycleT >= CYCLE) {
       state.cycleT -= CYCLE; state.day++;
       state.alphaSpawned = false; /* a new night may bring a new Alpha */
@@ -848,7 +926,6 @@ window.EW = window.EW || {};
       if (ph.name === "Dawn") toast(EW.t("toast.dawn"), 2600);
       state.lastPhase = ph.name;
     }
-    void prev;
 
     /* movement */
     var mx = 0, my = 0;
@@ -966,6 +1043,15 @@ window.EW = window.EW || {};
     } else if (wantGather && pondEdgeInfo().near) {
       /* Fishing: hold E on the bank to cast; strike on the bite. */
       if (!state.fishing) startFishing();
+      p.gatherTarget = null; p.gatherProgress = 0; state.cookAcc = 0; state.feedAcc = 0;
+    } else if (wantGather && fishTryInfo().explain) {
+      /* Close to water but not at a castable spot: say why, throttled,
+         instead of letting the keypress die in silence. */
+      if (state.time - (state.fishHintT || -99) > 6) {
+        state.fishHintT = state.time;
+        toast(EW.t(fishTryInfo().tooDeep ? "toast.fishDeep" : "toast.fishFar"), 2400);
+        EW.sfx.click();
+      }
       p.gatherTarget = null; p.gatherProgress = 0; state.cookAcc = 0; state.feedAcc = 0;
     } else if (wantGather && nearFire && nearFireD < 78 && state.inv.wood > 0 && nearFire.fuel < 300) {
       p.gatherTarget = null; p.gatherProgress = 0; state.cookAcc = 0;
@@ -1129,7 +1215,7 @@ window.EW = window.EW || {};
     /* wolves */
     if (state.isNight) {
       state.spawnTimer -= dt;
-      if (state.spawnTimer <= 0) { state.spawnTimer = state.fullMoon ? 3.4 : 5.5; EW.spawnWolfPack(state); }
+      if (state.spawnTimer <= 0) { state.spawnTimer = state.fullMoon ? 6 : 5.5; EW.spawnWolfPack(state); }
     }
     EW.updateWolves(state, dt);
     EW.updateShadows(state, dt);

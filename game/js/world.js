@@ -27,14 +27,37 @@ EW.RESOURCE_DEFS = {
   cactus: { hp: 2, yieldItem: "cactus", label: "Cactus" }
 };
 
+/* Deterministic value noise (pure function of position, so world gen,
+   gameplay and rendering all agree): a jittered lattice, bilinearly
+   smoothed. Used to roughen every border that used to be a ruler line. */
+function latticeHash(ix, iy) {
+  var h = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+EW.edgeNoise = function (x, y, scale) {
+  var gx = x / scale, gy = y / scale;
+  var ix = Math.floor(gx), iy = Math.floor(gy);
+  var fx = gx - ix, fy = gy - iy;
+  var sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  var a = latticeHash(ix, iy), b = latticeHash(ix + 1, iy);
+  var c = latticeHash(ix, iy + 1), d = latticeHash(ix + 1, iy + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+};
+
 /* How deep the sand's grip is at a point: 1 inside the Ember Sands,
-   feathering to 0 over ~170px beyond the zone's edge. */
+   feathering to 0 over ~170px beyond the zone's edge. The edge itself
+   wanders ±110px on noise, so sand fingers into the grass and grass
+   bites back — no smooth survey line anywhere. */
 EW.desertFactor = function (x, y) {
   var z = EW.ZONES.desert;
   var dx = Math.max(z.x - x, 0, x - (z.x + z.w));
   var dy = Math.max(z.y - y, 0, y - (z.y + z.h));
   var d = Math.sqrt(dx * dx + dy * dy);
-  return d === 0 ? 1 : EW.clamp(1 - d / 170, 0, 1);
+  if (d === 0) { /* inside: signed depth to the nearest edge */
+    d = -Math.min(x - z.x, z.x + z.w - x, y - z.y, z.y + z.h - y);
+  }
+  d += (EW.edgeNoise(x, y, 340) - 0.5) * 220;
+  return d <= 0 ? 1 : EW.clamp(1 - d / 170, 0, 1);
 };
 
 /* Distance from a point to the river's centreline, with the river's
@@ -302,6 +325,59 @@ EW.createWorld = function (seed) {
     });
     fpPlaced++;
   }
+
+  /* ---- the world's rim: a ragged treeline, not a ruler edge ----
+     A jittered double ring of pine silhouettes and boulders stands
+     just inside the boundary, and the ground beyond falls to dark
+     forest — the wilds end like a place, not like a canvas. Positions
+     jitter on the same edge noise that roughens the desert, and the
+     ring leaves the river's crossings open. */
+  world.edgeDeco = [];
+  (function buildRim() {
+    var per = 2 * (EW.WORLD_W + EW.WORLD_H);
+    for (var sPos = 20; sPos < per - 20; sPos += EW.randRange(rng, 55, 105)) {
+      var along, ex, ey;
+      if (sPos < EW.WORLD_W) { along = sPos; ex = along; ey = 0; }
+      else if (sPos < EW.WORLD_W + EW.WORLD_H) { along = sPos - EW.WORLD_W; ex = EW.WORLD_W; ey = along; }
+      else if (sPos < 2 * EW.WORLD_W + EW.WORLD_H) { along = sPos - EW.WORLD_W - EW.WORLD_H; ex = EW.WORLD_W - along; ey = EW.WORLD_H; }
+      else { along = sPos - 2 * EW.WORLD_W - EW.WORLD_H; ex = 0; ey = EW.WORLD_H - along; }
+      var inw = 26 + EW.edgeNoise(ex * 1.7 + 40, ey * 1.7 + 9, 300) * 120 + rng() * 30;
+      if (ey === 0) ey = inw; else if (ey === EW.WORLD_H) ey = EW.WORLD_H - inw;
+      if (ex === 0) ex = inw; else if (ex === EW.WORLD_W) ex = EW.WORLD_W - inw;
+      ex = EW.clamp(ex, 14, EW.WORLD_W - 14); ey = EW.clamp(ey, 14, EW.WORLD_H - 14);
+      if (EW.waterDepth(world, ex, ey) > 0) continue;
+      world.edgeDeco.push({
+        x: ex, y: ey, kind: rng() < 0.72 ? "pine" : "rock",
+        s: EW.randRange(rng, 0.8, 1.5), seed: rng() * 10
+      });
+    }
+  })();
+
+  /* ---- biome seams: scatter that straddles the borders ----
+     Dry tufts and pebbles spill out of the sands onto the grass, grass
+     tufts nose into the sand, and loose stones trail off the highland
+     onto the meadow — every two-colour border gets a mixed band. */
+  world.mixDeco = [];
+  (function buildSeams() {
+    var placed = 0, guard = 0;
+    while (placed < 340 && guard < 9000) {
+      guard++;
+      var mx = rng() * EW.WORLD_W, my = rng() * EW.WORLD_H;
+      var df = EW.desertFactor(mx, my);
+      var nearSand = df > 0.03 && df < 0.97;
+      var hz = EW.ZONES.highland;
+      var hdx = Math.max(hz.x - mx, 0, mx - (hz.x + hz.w));
+      var hdy = Math.max(hz.y - my, 0, my - (hz.y + hz.h));
+      var nearHigh = Math.sqrt(hdx * hdx + hdy * hdy) < 130 && EW.edgeNoise(mx, my, 260) > 0.35;
+      if (!nearSand && !nearHigh) continue;
+      if (EW.waterDepth(world, mx, my) > 0) continue;
+      var kind = nearSand
+        ? (df > 0.5 ? (rng() < 0.6 ? "drytuft" : "pebble") : (rng() < 0.55 ? "tuft" : "pebble"))
+        : (rng() < 0.7 ? "pebble" : "tuft");
+      world.mixDeco.push({ x: mx, y: my, kind: kind, s: EW.randRange(rng, 0.7, 1.3), seed: rng() * 10 });
+      placed++;
+    }
+  })();
 
   return world;
 };

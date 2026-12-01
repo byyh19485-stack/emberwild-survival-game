@@ -147,16 +147,36 @@ function getSandTile() {
 
 /* The desert's outline: a rounded rect, grown by `expand` on request —
    the feathered strokes ride the bigger outlines. */
+/* The desert's outline: a rounded rect walked point by point, every
+   point pushed in or out on the shared edge noise — the sand border
+   fingers and bites like a real biome seam, never a survey line. */
 function desertPath(ctx, expand) {
   var z = EW.ZONES.desert;
   var x = z.x - expand, y = z.y - expand, w = z.w + expand * 2, h = z.h + expand * 2;
-  var r = 300 + expand;
+  var r = Math.min(300 + expand, w / 2, h / 2);
+  var cx = x + w / 2, cy = y + h / 2;
+  var pts = [];
+  function push(px, py) {
+    var dx = px - cx, dy = py - cy, dl = Math.sqrt(dx * dx + dy * dy) || 1;
+    var off = (EW.edgeNoise(px + expand * 3.1, py - expand * 1.7, 300) - 0.5) * 95;
+    pts.push([px + dx / dl * off, py + dy / dl * off]);
+  }
+  var i, t;
+  for (i = 0; i <= 10; i++) { t = i / 10; push(x + r + (w - 2 * r) * t, y); }
+  for (i = 1; i <= 6; i++) { t = i / 6 * Math.PI / 2; push(x + w - r + Math.sin(t) * r, y + r - Math.cos(t) * r); }
+  for (i = 1; i <= 10; i++) { t = i / 10; push(x + w, y + r + (h - 2 * r) * t); }
+  for (i = 1; i <= 6; i++) { t = i / 6 * Math.PI / 2; push(x + w - r + Math.cos(t) * r, y + h - r + Math.sin(t) * r); }
+  for (i = 1; i <= 10; i++) { t = i / 10; push(x + w - r - (w - 2 * r) * t, y + h); }
+  for (i = 1; i <= 6; i++) { t = i / 6 * Math.PI / 2; push(x + r - Math.sin(t) * r, y + h - r + Math.cos(t) * r); }
+  for (i = 1; i <= 10; i++) { t = i / 10; push(x, y + h - r - (h - 2 * r) * t); }
+  for (i = 1; i <= 5; i++) { t = i / 6 * Math.PI / 2; push(x + r - Math.cos(t) * r, y + r - Math.sin(t) * r); }
+  var n = pts.length;
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
-  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
-  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
-  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+  ctx.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
+  for (i = 0; i < n; i++) {
+    var p = pts[i], q = pts[(i + 1) % n];
+    ctx.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+  }
   ctx.closePath();
 }
 
@@ -406,6 +426,37 @@ function drawCactus(ctx, r, t) {
   ctx.beginPath(); ctx.arc(-3 * s, -33 * s, 2.6 * s, 0, Math.PI * 2); ctx.arc(3.4 * s, -32 * s, 2.3 * s, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#e9c766";
   ctx.beginPath(); ctx.arc(0, -34.5 * s, 2 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/* A rim silhouette at the world's edge: a dark pine or a boulder,
+   drawn deep-toned so the treeline reads as distance, not scenery. */
+function drawRimDeco(ctx, d2) {
+  ctx.save(); ctx.translate(d2.x, d2.y);
+  softShadow(ctx, 3, 5, 24 * d2.s, 6);
+  if (d2.kind === "rock") {
+    ctx.fillStyle = "#4a4a42";
+    ctx.beginPath();
+    ctx.moveTo(-20 * d2.s, 4); ctx.lineTo(-13 * d2.s, -12 * d2.s);
+    ctx.lineTo(2 * d2.s, -19 * d2.s); ctx.lineTo(16 * d2.s, -9 * d2.s);
+    ctx.lineTo(21 * d2.s, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.beginPath();
+    ctx.moveTo(-13 * d2.s, -12 * d2.s); ctx.lineTo(2 * d2.s, -19 * d2.s);
+    ctx.lineTo(6 * d2.s, -6 * d2.s); ctx.lineTo(-6 * d2.s, -5 * d2.s);
+    ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle = "#3a2c1c";
+    ctx.fillRect(-2.4 * d2.s, -12 * d2.s, 4.8 * d2.s, 14 * d2.s);
+    var tiers = [[30, -14], [24, -30], [17, -45]];
+    for (var ti = 0; ti < 3; ti++) {
+      var tw = tiers[ti][0] * d2.s, ty2 = tiers[ti][1] * d2.s;
+      ctx.fillStyle = ti === 1 ? "#2e4222" : "#26371c";
+      ctx.beginPath();
+      ctx.moveTo(-tw, ty2 + 12 * d2.s); ctx.lineTo(0, ty2 - 6 * d2.s); ctx.lineTo(tw, ty2 + 12 * d2.s);
+      ctx.closePath(); ctx.fill();
+    }
+  }
   ctx.restore();
 }
 
@@ -978,11 +1029,30 @@ EW.render = function (state) {
     for (var ty = ty0; ty < cam.y + EW.VIEW_H + 20; ty += 256)
       ctx.drawImage(tile, tx, ty);
   ctx.globalAlpha = 1;
-  /* world edge: a dark treeline suggestion rather than a hard rule */
-  ctx.strokeStyle = "rgba(26,36,20,0.55)"; ctx.lineWidth = 16;
-  ctx.strokeRect(8, 8, EW.WORLD_W - 16, EW.WORLD_H - 16);
-  ctx.strokeStyle = "rgba(52,66,36,0.5)"; ctx.lineWidth = 5;
-  ctx.strokeRect(2, 2, EW.WORLD_W - 4, EW.WORLD_H - 4);
+  /* world edge: the ground darkens toward a ragged treeline rim —
+     a soft shadow band inside each border, deepest at the line where
+     the wilds end, so the boundary reads as a place, not a frame */
+  var edgeBand = 150, eg;
+  if (cam.x < edgeBand) {
+    eg = ctx.createLinearGradient(0, 0, edgeBand, 0);
+    eg.addColorStop(0, "rgba(18,24,12,0.62)"); eg.addColorStop(1, "rgba(18,24,12,0)");
+    ctx.fillStyle = eg; ctx.fillRect(0, cam.y - 20, edgeBand, EW.VIEW_H + 40);
+  }
+  if (cam.x + EW.VIEW_W > EW.WORLD_W - edgeBand) {
+    eg = ctx.createLinearGradient(EW.WORLD_W, 0, EW.WORLD_W - edgeBand, 0);
+    eg.addColorStop(0, "rgba(18,24,12,0.62)"); eg.addColorStop(1, "rgba(18,24,12,0)");
+    ctx.fillStyle = eg; ctx.fillRect(EW.WORLD_W - edgeBand, cam.y - 20, edgeBand, EW.VIEW_H + 40);
+  }
+  if (cam.y < edgeBand) {
+    eg = ctx.createLinearGradient(0, 0, 0, edgeBand);
+    eg.addColorStop(0, "rgba(18,24,12,0.62)"); eg.addColorStop(1, "rgba(18,24,12,0)");
+    ctx.fillStyle = eg; ctx.fillRect(cam.x - 20, 0, EW.VIEW_W + 40, edgeBand);
+  }
+  if (cam.y + EW.VIEW_H > EW.WORLD_H - edgeBand) {
+    eg = ctx.createLinearGradient(0, EW.WORLD_H, 0, EW.WORLD_H - edgeBand);
+    eg.addColorStop(0, "rgba(18,24,12,0.62)"); eg.addColorStop(1, "rgba(18,24,12,0)");
+    ctx.fillStyle = eg; ctx.fillRect(cam.x - 20, EW.WORLD_H - edgeBand, EW.VIEW_W + 40, edgeBand);
+  }
 
   /* ---- the Ember Sands: sand over grass, feathered at the edge,
      with its own grain and dune blotches under a clip ---- */
@@ -1203,6 +1273,31 @@ EW.render = function (state) {
     ctx.beginPath(); ctx.arc(fl2.x + fsway, fl2.y - 1.4, 1.9, 0, Math.PI * 2); ctx.fill();
   }
 
+  /* biome seam scatter: tufts, dry tufts and pebbles straddling the
+     desert and highland borders, so no border is a clean colour cut */
+  for (i = 0; i < world.mixDeco.length; i++) {
+    var md = world.mixDeco[i];
+    if (md.x < cam.x - 20 || md.x > cam.x + EW.VIEW_W + 20 || md.y < cam.y - 20 || md.y > cam.y + EW.VIEW_H + 20) continue;
+    if (md.kind === "pebble") {
+      ctx.fillStyle = "rgba(122,116,100,0.8)";
+      ctx.beginPath(); ctx.ellipse(md.x, md.y, 4.6 * md.s, 3 * md.s, md.seed, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(210,204,186,0.35)";
+      ctx.beginPath(); ctx.ellipse(md.x - 1.2 * md.s, md.y - 1 * md.s, 1.8 * md.s, 1.1 * md.s, md.seed, 0, Math.PI * 2); ctx.fill();
+    } else {
+      var mlean = Math.sin(t * 1.6 + md.seed * 7) * 0.14 + md.seed * 0.06;
+      ctx.strokeStyle = md.kind === "drytuft" ? "#a68d54" : "#5c7038";
+      ctx.lineWidth = 1.7; ctx.lineCap = "round";
+      ctx.beginPath();
+      for (var mb = 0; mb < 3; mb++) {
+        var mbx = md.x + (mb - 1) * 3;
+        var mbh = (5 + mb * 1.2) * md.s;
+        ctx.moveTo(mbx, md.y);
+        ctx.quadraticCurveTo(mbx + mlean * mbh * 0.4, md.y - mbh * 0.6, mbx + mlean * mbh, md.y - mbh);
+      }
+      ctx.stroke();
+    }
+  }
+
   /* ground pickups lie flat, under everything that walks */
   for (i = 0; i < state.pickups.length; i++) {
     var pk = state.pickups[i];
@@ -1215,6 +1310,7 @@ EW.render = function (state) {
   for (i = 0; i < world.resources.length; i++) drawables.push({ y: world.resources[i].y + 8, kind: "res", o: world.resources[i] });
   for (i = 0; i < world.flowerPatches.length; i++) drawables.push({ y: world.flowerPatches[i].y + 4, kind: "flower", o: world.flowerPatches[i] });
   for (i = 0; i < world.desertDeco.length; i++) drawables.push({ y: world.desertDeco[i].y + 4, kind: "deco", o: world.desertDeco[i] });
+  for (i = 0; i < world.edgeDeco.length; i++) drawables.push({ y: world.edgeDeco[i].y + 6, kind: "rim", o: world.edgeDeco[i] });
   for (i = 0; i < world.fires.length; i++) drawables.push({ y: world.fires[i].y + 10, kind: "fire", o: world.fires[i] });
   for (i = 0; i < world.walls.length; i++) { if (!world.walls[i].dead) drawables.push({ y: world.walls[i].y + 6, kind: "wall", o: world.walls[i] }); }
   for (i = 0; i < state.animals.length; i++) drawables.push({ y: state.animals[i].y + 10, kind: "animal", o: state.animals[i] });
@@ -1232,6 +1328,7 @@ EW.render = function (state) {
       else drawBush(ctx, d.o, t);
     } else if (d.kind === "flower") drawFlowerPatch(ctx, d.o, t);
     else if (d.kind === "deco") drawDesertDeco(ctx, d.o);
+    else if (d.kind === "rim") drawRimDeco(ctx, d.o);
     else if (d.kind === "fire") drawFire(ctx, d.o, t);
     else if (d.kind === "wall") drawWall(ctx, d.o);
     else if (d.kind === "animal") drawAnimal(ctx, d.o, t);
@@ -1506,7 +1603,18 @@ EW.drawMinimap = function (state, mctx, size) {
   rect(EW.ZONES.berry, "rgba(104,116,60,0.5)");
   rect(EW.ZONES.meadow, "rgba(140,150,92,0.35)");
   rect(EW.ZONES.highland, "rgba(116,102,78,0.85)");
-  rect(EW.ZONES.desert, "rgba(194,164,104,0.9)");
+  /* the desert with its true ragged outline, not a rectangle */
+  mctx.save();
+  mctx.scale(s, s);
+  mctx.fillStyle = "rgba(194,164,104,0.9)";
+  desertPath(mctx, 0); mctx.fill();
+  mctx.restore();
+  /* the rim: a broken dark frame of treeline ticks */
+  mctx.fillStyle = "rgba(22,30,16,0.85)";
+  for (i = 0; i < world.edgeDeco.length; i += 2) {
+    var ed = world.edgeDeco[i];
+    mctx.fillRect(ed.x * s - 1.1, ed.y * s - 1.1, 2.2, 2.2);
+  }
   /* the river: a blue thread down the eastern wilds */
   mctx.strokeStyle = "#527d84"; mctx.lineWidth = 3; mctx.lineJoin = "round";
   mctx.beginPath();
