@@ -332,15 +332,36 @@ function drawBush(ctx, r, t) {
   ctx.fillStyle = PAL.bushLight;
   blobPath(ctx, -4 * s + sway * 0.7, -13 * s, 9 * s, seed + 14, 0.32, 0.85); ctx.fill();
   blobPath(ctx, 7 * s + sway * 0.7, -11 * s, 7 * s, seed + 21, 0.32, 0.85); ctx.fill();
+  /* twiggy branch tips poking out of the crown, each bush its own */
+  ctx.strokeStyle = "rgba(52,40,24,0.75)"; ctx.lineWidth = 1.5; ctx.lineCap = "round";
+  ctx.beginPath();
+  for (var tw = 0; tw < 4; tw++) {
+    var txa = -12 + tw * 8 + (hash2(seed + tw * 3.1, 6.6) - 0.5) * 5;
+    ctx.moveTo(txa * s + sway * 0.6, -12 * s);
+    ctx.lineTo((txa + (hash2(seed + tw, 9.2) - 0.5) * 6) * s + sway * 0.8, -19 * s - hash2(seed + tw, 4.4) * 3 * s);
+  }
+  ctx.stroke();
+  /* leaf sprigs riding the twig tips */
+  ctx.fillStyle = PAL.bushLight;
+  for (var tw2 = 0; tw2 < 4; tw2++) {
+    var sxa = -12 + tw2 * 8 + (hash2(seed + tw2 * 3.1, 6.6) - 0.5) * 5 + (hash2(seed + tw2, 9.2) - 0.5) * 6;
+    ctx.beginPath(); ctx.ellipse(sxa * s + sway * 0.8, -19.5 * s, 3.2 * s, 1.7 * s, hash2(seed + tw2, 2.2) * 1.6 - 0.8, 0, Math.PI * 2); ctx.fill();
+  }
   if (r.hp > 0) {
-    var berries = [[-12, -8], [6, -16], [13, -3], [-2, -5], [-8, -18], [2, -13]];
+    /* berries nestle in the leaves in loose clusters, jittered by the
+       bush's own hash — never the same dotted plate twice */
+    var berries = [[-12, -8], [6, -16], [13, -3], [-2, -5], [-8, -18], [2, -13], [10, -11], [-14, -13]];
     for (var i = 0; i < berries.length; i++) {
+      var jx = (hash2(seed + i * 3.7, 5.5) - 0.5) * 5, jy = (hash2(seed + i * 6.3, 8.8) - 0.5) * 4;
+      var bx2 = (berries[i][0] + jx) * s + sway * 0.7, by2 = (berries[i][1] + jy) * s;
+      ctx.fillStyle = "rgba(56,84,40,0.9)";
+      ctx.beginPath(); ctx.ellipse(bx2 + 1.5, by2 + 2.2, 3.4 * s, 1.7 * s, 0.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = PAL.berryDark;
-      ctx.beginPath(); ctx.arc(berries[i][0] * s + sway * 0.7, berries[i][1] * s + 1, 3.2 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx2, by2 + 1, 3.2 * s, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = PAL.berry;
-      ctx.beginPath(); ctx.arc(berries[i][0] * s + sway * 0.7, berries[i][1] * s, 3 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx2, by2, 3 * s, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "rgba(255,230,210,0.55)";
-      ctx.beginPath(); ctx.arc(berries[i][0] * s + sway * 0.7 - 1, berries[i][1] * s - 1, 1 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx2 - 1, by2 - 1, 1 * s, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.restore();
@@ -584,7 +605,7 @@ function drawWolf(ctx, w, t) {
   ctx.save(); ctx.translate(w.x, w.y);
   softShadow(ctx, 1, 12, 21, 6.5);
   var bob = Math.sin(w.walkPhase) * 1.6;
-  ctx.scale(w.facing * (w.alpha ? 1.6 : 1), w.alpha ? 1.6 : 1);
+  ctx.scale(w.facing * (w.alpha ? 1.7 : 1), w.alpha ? 1.7 : 1);
   ctx.translate(0, bob * 0.35);
   var flash = w.hitFlash > 0;
   /* the Alpha wears a darker, heavier pelt than any pack wolf */
@@ -604,6 +625,20 @@ function drawWolf(ctx, w, t) {
   ctx.strokeStyle = "rgba(26,28,32,0.6)"; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.beginPath(); ctx.ellipse(-1, -7.5, 16.5, 6, 0, Math.PI, Math.PI * 2); ctx.closePath();
   ctx.fillStyle = dark; ctx.fill();
+  if (w.alpha) {
+    /* the Alpha's silhouette: a hunched shoulder and a heavy black
+       mane bristling round the neck — nothing red, nothing tame */
+    ctx.beginPath(); ctx.ellipse(-3, -11.5, 12.5, 6.4, -0.12, 0, Math.PI * 2);
+    ctx.fillStyle = dark; ctx.fill();
+    ctx.fillStyle = "#17181c";
+    ctx.beginPath();
+    ctx.moveTo(2, -4);
+    ctx.lineTo(4, -13); ctx.lineTo(7, -7); ctx.lineTo(9.5, -16); ctx.lineTo(12, -8.5);
+    ctx.lineTo(15, -17); ctx.lineTo(16.5, -8); ctx.lineTo(20, -13); ctx.lineTo(19.5, -3);
+    ctx.quadraticCurveTo(11, 1.5, 2, -4);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(10,10,14,0.7)"; ctx.lineWidth = 1.2; ctx.stroke();
+  }
   ctx.beginPath(); ctx.ellipse(1, 1.5, 14, 5, 0, 0, Math.PI); ctx.closePath();
   ctx.fillStyle = "rgba(200,204,210,0.35)"; ctx.fill();
   /* hackle strokes along the ridge */
@@ -627,10 +662,10 @@ function drawWolf(ctx, w, t) {
   /* eye — glows at night; under a full moon it burns bigger and redder,
      and the Alpha's burns biggest of all */
   if (w.alpha) {
-    ctx.fillStyle = "rgba(255,60,40,0.4)";
-    ctx.beginPath(); ctx.arc(19.5, -10, 6.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,60,40,0.35)";
+    ctx.beginPath(); ctx.arc(19.5, -10, 4.4, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ff2413";
-    ctx.beginPath(); ctx.arc(19.5, -10, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(19.5, -10, 2.7, 0, Math.PI * 2); ctx.fill();
   } else if (w.frenzy) {
     ctx.fillStyle = "rgba(255,60,40,0.35)";
     ctx.beginPath(); ctx.arc(19.5, -10, 4.6, 0, Math.PI * 2); ctx.fill();
@@ -979,18 +1014,18 @@ EW.render = function (state) {
 
   /* ---- the river: sand banks, two-tone water, a slow current ----
      Bank polygons are built by offsetting the centreline along its
-     normals; the deep channel rides inside at 0.62 of the half-width,
+     normals; the deep channel rides inside at 0.7 of the half-width,
      exactly where waterDepth() puts it. */
   if (cam.x < 5150 && cam.x + EW.VIEW_W > 3400) {
     var rpts = world.river.pts;
-    function bankPolygon(off, scale) {
+    function bankPolygon(off, scale, jit) {
       ctx.beginPath();
       var i2, px2, py2, nx2, ny2, dxs, dys, dl, pa, pb, half;
       for (i2 = 0; i2 < rpts.length; i2++) {
         pa = rpts[Math.max(0, i2 - 1)]; pb = rpts[Math.min(rpts.length - 1, i2 + 1)];
         dxs = pb.x - pa.x; dys = pb.y - pa.y; dl = Math.sqrt(dxs * dxs + dys * dys) || 1;
         nx2 = -dys / dl; ny2 = dxs / dl;
-        half = rpts[i2].hw * scale + off;
+        half = rpts[i2].hw * scale + off + (jit ? (hash2(i2 * 7.3, 2.2) - 0.5) * jit : 0);
         px2 = rpts[i2].x + nx2 * half; py2 = rpts[i2].y + ny2 * half;
         if (i2 === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
       }
@@ -998,23 +1033,54 @@ EW.render = function (state) {
         pa = rpts[Math.max(0, i2 - 1)]; pb = rpts[Math.min(rpts.length - 1, i2 + 1)];
         dxs = pb.x - pa.x; dys = pb.y - pa.y; dl = Math.sqrt(dxs * dxs + dys * dys) || 1;
         nx2 = -dys / dl; ny2 = dxs / dl;
-        half = rpts[i2].hw * scale + off;
+        half = rpts[i2].hw * scale + off + (jit ? (hash2(i2 * 7.3, 2.2) - 0.5) * jit : 0);
         px2 = rpts[i2].x - nx2 * half; py2 = rpts[i2].y - ny2 * half;
         ctx.lineTo(px2, py2);
       }
       ctx.closePath();
     }
+    /* the shoreline wobbles bank to bank — no ruler ever touched it */
     ctx.fillStyle = PAL.shore;
-    bankPolygon(30, 1); ctx.fill();
+    bankPolygon(18, 1, 16); ctx.fill();
+    /* patchy ground-toned speckles scattered over the shore band, so
+       the bank reads as trampled earth and grass, not a road shoulder */
+    ctx.fillStyle = "rgba(88, 94, 50, 0.22)";
+    for (var spi = 0; spi < rpts.length; spi++) {
+      var spp = rpts[spi];
+      if (spp.x < cam.x - 200 || spp.x > cam.x + EW.VIEW_W + 200 || spp.y < cam.y - 120 || spp.y > cam.y + EW.VIEW_H + 120) continue;
+      var spa = rpts[Math.max(0, spi - 1)], spb = rpts[Math.min(rpts.length - 1, spi + 1)];
+      var sdx = spb.x - spa.x, sdy = spb.y - spa.y, sdl = Math.sqrt(sdx * sdx + sdy * sdy) || 1;
+      var snx = -sdy / sdl, sny = sdx / sdl;
+      for (var spk = 0; spk < 3; spk++) {
+        var sph = hash2(spi * 7.31 + spk * 131.7, 17.3);
+        var spside = sph < 0.5 ? -1 : 1;
+        var spoff = spp.hw + 2 + sph * 15;
+        ctx.beginPath();
+        ctx.ellipse(spp.x + snx * spside * spoff, spp.y + sny * spside * spoff + (sph - 0.5) * 22, 5 + sph * 9, 3 + sph * 4, sph * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.fillStyle = PAL.waterDeep;
-    bankPolygon(0, 1); ctx.fill();
+    bankPolygon(0, 1, 9); ctx.fill();
     ctx.fillStyle = "rgba(26,44,50,0.45)";
-    bankPolygon(0, 0.62); ctx.fill();
-    /* the current: pale dashed threads sliding downstream */
-    ctx.strokeStyle = "rgba(235,246,248,0.20)"; ctx.lineWidth = 3; ctx.lineCap = "round";
-    ctx.setLineDash([24, 38]);
+    bankPolygon(0, 0.7); ctx.fill();
+    /* depth patches: darker pools and pale drifts along the channel,
+       so the water reads as moving depths, not a painted stripe */
+    for (var dpi = 0; dpi < rpts.length; dpi += 2) {
+      var dpp = rpts[dpi];
+      if (dpp.x < cam.x - 160 || dpp.x > cam.x + EW.VIEW_W + 160 || dpp.y < cam.y - 160 || dpp.y > cam.y + EW.VIEW_H + 160) continue;
+      var dOff = (hash2(dpi * 3.9, 8.4) - 0.5) * dpp.hw * 0.55;
+      ctx.fillStyle = dpi % 4 === 0 ? "rgba(18,34,40,0.20)" : "rgba(130,168,176,0.10)";
+      ctx.beginPath();
+      ctx.ellipse(dpp.x + dOff, dpp.y + (hash2(dpi * 6.1, 4.2) - 0.5) * 60, dpp.hw * (0.42 + hash2(dpi, 1.1) * 0.2), 26 + hash2(dpi, 9.9) * 22, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    /* the current: short pale streaks drifting downstream, staggered
+       off-centre so the eye reads water, never a road */
+    ctx.strokeStyle = "rgba(235,246,248,0.10)"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+    ctx.setLineDash([7, 53]);
     ctx.lineDashOffset = -t * 46;
-    var threadOffs = [-0.38, 0, 0.38];
+    var threadOffs = [-0.45, 0.32];
     for (var thi = 0; thi < threadOffs.length; thi++) {
       ctx.beginPath();
       for (i = 0; i < rpts.length; i++) {

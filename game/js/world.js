@@ -63,7 +63,7 @@ EW.waterDepth = function (world, x, y) {
     if (dx * dx + dy * dy < 0.92) return 2;
   }
   var rd = EW.riverDist(world, x, y);
-  if (rd.d < rd.halfW * 0.62) return 2;
+  if (rd.d < rd.halfW * 0.7) return 2;
   if (rd.d < rd.halfW) return 1;
   return 0;
 };
@@ -92,12 +92,14 @@ EW.createWorld = function (seed) {
   world.pond = world.ponds[0];
 
   /* The river: a meandering centreline down the eastern wilds, born by
-     the north-east pond and wandering south through the highland. */
+     the north-east pond and wandering south through the highland. Its
+     width breathes on a long wavelength — broad, deep reaches that no
+     one wades, pinching now and then to a narrower (still deep) gut. */
   for (var ry = -140; ry <= EW.WORLD_H + 140; ry += 140) {
     world.river.pts.push({
-      x: 4300 + Math.sin(ry * 0.0011 + 0.7) * 420 + Math.sin(ry * 0.0027) * 130,
+      x: 4300 + Math.sin(ry * 0.0011 + 0.7) * 420 + Math.sin(ry * 0.0027) * 130 + Math.sin(ry * 0.006) * 36 + Math.sin(ry * 0.011 + 2.1) * 16,
       y: ry,
-      hw: 55 + 14 * Math.sin(ry * 0.0019 + 2.0)
+      hw: 62 + 26 * Math.sin(ry * 0.00045 + 1.3) + 10 * Math.sin(ry * 0.0021 + 0.5)
     });
   }
 

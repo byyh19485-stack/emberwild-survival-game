@@ -4,7 +4,17 @@
 [![rank](https://make.fun/badge/best-survival-game-20261130-2200/byyh19485-stack/emberwild-survival-game/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
 [![reward](https://make.fun/badge/best-survival-game-20261130-2200/byyh19485-stack/emberwild-survival-game/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
 
-**Emberwild — Survive the Long Night**: an original 2D survival game that plays **fully offline** in a desktop browser from static files. Gather by day, build a fire, and live through the night — wolves hunt after dark, and the cold bites anyone who strays too far from a flame. Entered in make.fun's [“Make the best survival game” bounty](https://make.fun/bounty/best-survival-game-20261130-2200).
+**Emberwild — Survive the Long Night**: an original 2D survival game that plays **fully offline** in a desktop browser from static files — no installs, no network, every sound synthesized live in WebAudio. Gather by day. Build a fire. Survive the night.
+
+What makes these wilds different:
+
+- **Guard your mind as well as your body** — a sanity system frays your grip in the dark; when it cracks, shadow creatures step out of the treeline and only firelight, flowers and daylight push them back.
+- **A living food chain** — wolves hunt deer and rabbits through the night, tire them down, eat their fill and leave you alone; herds breed back, thickets spread, and a kill you didn't make is still meat you can scavenge.
+- **Every third night, the full moon brings the Alpha** — a mane-dark giant with ember eyes. Fell it, take its pelt, and wear the cloak that halves the night cold.
+- **A 5600×5600 wilderness with real geography** — pinewood, berry belt, highland and the Ember Sands desert, two fishing ponds, and a meandering river whose deep channel blocks everything that walks: cross at the shallows, or go around.
+- **Your run persists** — the game saves at every dawn (and whenever you ask it to), in English or 中文， switchable on the title screen or mid-game.
+
+Entered in make.fun's [“Make the best survival game” bounty](https://make.fun/bounty/best-survival-game-20261130-2200).
 
 ![Emberwild screenshot](screenshots/shot-1-day-gather.jpg)
 
@@ -22,7 +32,9 @@
 | Mouse click / `Space` | Attack toward the cursor / facing — the same swing hunts deer and rabbits |
 | `F` | Eat your best food (cooked > berries > raw) |
 | Craft buttons (bottom right) | Campfire, stone axe, spear, wooden wall (4 wood — wolves must chew through it), Alpha cloak (1 alpha pelt) |
-| `H` or the `?` button | Help & feature guide (pauses the game) |
+| `H` or the `?` button | Help & feature guide (pauses the game) — its **Save** button stores your run |
+| 💾 Auto-save | Every dawn saves automatically; **Continue** on the title screen picks the run back up (death erases it) |
+| `EN` / `中文` buttons | Switch the whole interface between English and Chinese, on the title screen or in game |
 | `M` or the 🔊 button | Sound on / off |
 | `R` | Restart after death |
 

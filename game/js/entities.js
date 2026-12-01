@@ -15,14 +15,17 @@ EW.createWolf = function (x, y, day) {
 };
 
 /* The Alpha: one monstrous wolf that stalks every full-moon night.
-   Half again as large, four times as tough, a touch quicker, harder
-   biting, and barely afraid of fire at all. Its pelt is the prize. */
+   Half again as large, well over twice as tough as a pack wolf, a
+   touch quicker and harder biting — but a skilled spear-carrier with
+   a fire and a wall to kite around can fell it (about seven clean
+   hits), and it fears fire nearly as much as its frenzied kin. Its
+   pelt is the prize. */
 EW.createAlpha = function (x, y, day) {
   var w = EW.createWolf(x, y, day);
   w.alpha = true;
   w.frenzy = true;
   w.r = 27;
-  w.hp = w.maxHp = (30 + day * 4) * 4;
+  w.hp = w.maxHp = Math.round((30 + day * 4) * 2.6);
   w.speed = w.speed * 1.08;
   return w;
 };
@@ -58,7 +61,7 @@ EW.updateWolves = function (state, dt) {
     if (w.fedT > 0) w.fedT -= dt;
     /* Wolves shy away from a lit campfire's heart — frenzied ones less
        so, and the Alpha barely at all. */
-    var fire = EW.nearestFire(state.world, w.x, w.y, w.alpha ? 44 : (w.frenzy ? 66 : 120));
+    var fire = EW.nearestFire(state.world, w.x, w.y, w.alpha ? 70 : (w.frenzy ? 66 : 120));
     var fleeing = !!fire;
     /* The food chain: a hungry pack wolf hunts deer and rabbits when
        the player is not the closer meal. The Alpha only ever hunts you. */
@@ -137,8 +140,8 @@ EW.updateWolves = function (state, dt) {
     /* Bite the player — a fed wolf, digesting, does not bother. */
     if (!fleeing && d < w.r + 19 && w.biteCd <= 0 && !state.dead && w.fedT <= 0) {
       w.biteCd = 0.95;
-      state.damagePlayer(w.alpha ? 14 : (w.frenzy ? 10 : 8),
-        w.alpha ? "👑 The Alpha tore into you!" : (w.frenzy ? "A frenzied wolf tore into you!" : "A wolf tore into you!"));
+      state.damagePlayer(w.alpha ? 10 : (w.frenzy ? 10 : 8),
+        w.alpha ? EW.t("dmg.alpha") : (w.frenzy ? EW.t("dmg.frenzy") : EW.t("dmg.wolf")));
     }
     /* Dawn drives them off. */
     if (!state.isNight && state.phaseName !== "Dusk") {
@@ -401,7 +404,7 @@ EW.updateShadows = function (state, dt) {
       /* Claw. */
       if (distP < 34 && s.biteCd <= 0 && !state.dead) {
         s.biteCd = 1.15;
-        state.damagePlayer(5, "👁 A shadow clawed at you!");
+        state.damagePlayer(5, EW.t("dmg.shadow"));
       }
     }
   }

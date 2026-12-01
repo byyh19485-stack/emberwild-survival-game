@@ -56,14 +56,15 @@ canvas#game { width: 100%; height: 100%; display: block; }
 
 /* toast */
 #toast {
-  position: absolute; top: 136px; left: 50%; transform: translateX(-50%);
-  font-size: 17px; font-weight: 700; color: #ffe9b8;
-  text-shadow: 0 2px 8px rgba(0,0,0,.85);
-  opacity: 0; transition: opacity .35s ease; white-space: nowrap;
+  position: absolute; top: 132px; left: 50%; transform: translateX(-50%);
+  font-size: 17px; font-weight: 700; color: #ffe9b8; text-align: center;
+  text-shadow: 0 2px 8px rgba(0,0,0,.85); line-height: 1.3;
+  max-width: 780px;
+  opacity: 0; transition: opacity .35s ease; pointer-events: none;
 }
 
 /* inventory */
-#inventory { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; max-width: 480px; }
+#inventory { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap; max-width: 590px; }
 .inv-chip {
   background: rgba(22,22,16,.72); border: 1px solid rgba(232,216,175,.25);
   border-radius: 10px; padding: 7px 11px; font-size: 15px;
@@ -76,8 +77,9 @@ canvas#game { width: 100%; height: 100%; display: block; }
 /* crafting */
 #craftbar { position: absolute; right: 14px; bottom: 14px; text-align: right; }
 .craft-title { font-size: 11px; font-weight: 800; letter-spacing: .22em; color: #ffd9a0; margin-bottom: 6px; text-shadow: 0 1px 4px #000; }
+.craft-grid { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 452px; }
 .craft-btn {
-  display: inline-block; vertical-align: bottom; margin-left: 8px;
+  display: inline-block; vertical-align: bottom;
   background: rgba(26,25,18,.82); color: #f3ead8;
   border: 1px solid rgba(232,216,175,.3); border-radius: 11px;
   box-shadow: 0 3px 10px rgba(0,0,0,.35);
@@ -89,8 +91,9 @@ canvas#game { width: 100%; height: 100%; display: block; }
 .craft-btn:disabled { opacity: .38; cursor: default; }
 
 #hint {
-  position: absolute; top: 104px; left: 50%; transform: translateX(-50%);
-  font-size: 12.5px; color: rgba(255,244,214,.85); text-shadow: 0 1px 4px #000; white-space: nowrap;
+  position: absolute; top: 90px; left: 50%; transform: translateX(-50%);
+  font-size: 12px; color: rgba(255,244,214,.88); text-shadow: 0 1px 4px #000; white-space: nowrap;
+  background: rgba(14,16,12,.45); border-radius: 8px; padding: 3px 10px;
 }
 #score-line {
   position: absolute; top: 14px; right: 14px;
@@ -120,15 +123,22 @@ canvas#game { width: 100%; height: 100%; display: block; }
   cursor: pointer; font-family: inherit; box-shadow: 0 3px 10px rgba(0,0,0,.35);
 }
 #mute-btn:hover { border-color: #ffcf7d; background: rgba(46,38,20,.92); }
+#lang-btn {
+  position: absolute; top: 214px; right: 98px; height: 34px; padding: 0 10px;
+  border-radius: 17px; border: 1px solid rgba(232,216,175,.4);
+  background: rgba(26,25,18,.85); color: #ffe1a8; font-size: 12px; font-weight: 700;
+  cursor: pointer; font-family: inherit; box-shadow: 0 3px 10px rgba(0,0,0,.35);
+}
+#lang-btn:hover { border-color: #ffcf7d; background: rgba(46,38,20,.92); }
 
 /* contextual hint line, under the main toast */
 #hint-toast {
-  position: absolute; top: 176px; left: 50%; transform: translateX(-50%);
-  font-size: 14.5px; font-weight: 600; color: #cfe8ff;
+  position: absolute; top: 182px; left: 50%; transform: translateX(-50%);
+  font-size: 14.5px; font-weight: 600; color: #cfe8ff; text-align: center; line-height: 1.35;
   background: rgba(14,20,30,.72); border: 1px solid rgba(160,200,255,.35);
-  border-radius: 10px; padding: 7px 14px;
+  border-radius: 10px; padding: 7px 14px; max-width: 600px;
   text-shadow: 0 1px 3px rgba(0,0,0,.8);
-  opacity: 0; transition: opacity .35s ease; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity .35s ease; pointer-events: none;
 }
 
 /* first-steps quest checklist */
@@ -180,3 +190,15 @@ canvas#game { width: 100%; height: 100%; display: block; }
   cursor: pointer; font-family: inherit;
 }
 .death-card button:hover { background: #f08c3a; }
+#continue-btn.hidden, #save-note.hidden { display: none; }
+#save-note { color: #e8a09a; }
+.lang-row { margin-top: 12px; }
+.death-card .lang-opt {
+  margin-top: 0; background: transparent; border: 1px solid rgba(232,216,175,.35);
+  color: #cbbf9f; font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 8px;
+}
+.death-card .lang-opt:hover { background: rgba(46,38,20,.9); }
+.death-card .lang-opt.active { border-color: #ffcf7d; color: #ffe1a8; }
+.scroll-hint { text-align: center; opacity: .75; }
+.help-btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.help-btn-row button { margin-left: 0; margin-right: 0; }

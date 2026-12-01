@@ -18,12 +18,12 @@
         <span id="hp-num" class="bar-num">100</span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">FOOD</span>
+        <span class="bar-label" data-i18n="bar.food">FOOD</span>
         <div class="bar"><div id="food-fill" class="fill food"></div></div>
         <span id="food-num" class="bar-num">100</span>
       </div>
       <div class="bar-row">
-        <span class="bar-label">MIND</span>
+        <span class="bar-label" data-i18n="bar.mind">MIND</span>
         <div class="bar"><div id="sanity-fill" class="fill sanity"></div></div>
         <span id="sanity-num" class="bar-num">100</span>
       </div>
@@ -39,77 +39,83 @@
     <div id="toast"></div>
     <div id="hint-toast"></div>
 
-    <canvas id="minimap" width="148" height="148" title="Map of the wilds"></canvas>
-    <button id="help-btn" title="Help (H)">?</button>
-    <button id="mute-btn" title="Sound on/off (M)">🔊</button>
+    <canvas id="minimap" width="148" height="148" data-i18n-title="minimap.title" title="Map of the wilds"></canvas>
+    <button id="help-btn" data-i18n-title="helpbtn.title" title="Help (H)">?</button>
+    <button id="mute-btn" data-i18n-title="mutebtn.title" title="Sound on/off (M)">🔊</button>
+    <button id="lang-btn" data-i18n-title="langbtn.title" title="Language / 语言">中文</button>
 
     <div id="quest-panel">
-      <div class="quest-title">🌱 First steps</div>
+      <div class="quest-title" data-i18n="quest.title">🌱 First steps</div>
       <ul id="quest-list">
-        <li data-q="move"><span class="qbox">☐</span> Move with <b>W A S D</b></li>
-        <li data-q="wood"><span class="qbox">☐</span> Hold <b>E</b> by a tree — gather 3 wood <span class="qcount"></span></li>
-        <li data-q="eat"><span class="qbox">☐</span> Eat something (<b>F</b>)</li>
-        <li data-q="fire"><span class="qbox">☐</span> Craft &amp; light a campfire</li>
-        <li data-q="night"><span class="qbox">☐</span> Survive your first night</li>
+        <li data-q="move"><span class="qbox">☐</span> <span data-i18n-html="quest.move">Move with <b>W A S D</b></span></li>
+        <li data-q="wood"><span class="qbox">☐</span> <span data-i18n-html="quest.wood">Hold <b>E</b> by a tree — gather 3 wood</span> <span class="qcount"></span></li>
+        <li data-q="eat"><span class="qbox">☐</span> <span data-i18n-html="quest.eat">Eat something (<b>F</b>)</span></li>
+        <li data-q="fire"><span class="qbox">☐</span> <span data-i18n-html="quest.fire">Craft &amp; light a campfire</span></li>
+        <li data-q="night"><span class="qbox">☐</span> <span data-i18n-html="quest.night">Survive your first night</span></li>
       </ul>
-      <div id="quest-done" class="hidden">🎉 You know the wilds now — survive!</div>
+      <div id="quest-done" class="hidden" data-i18n="quest.done">🎉 You know the wilds now — survive!</div>
     </div>
 
     <div id="inventory">
-      <div class="inv-chip" title="Wood">🪵 <b id="inv-wood">0</b></div>
-      <div class="inv-chip" title="Stone">🪨 <b id="inv-stone">0</b></div>
-      <div class="inv-chip" title="Berries">🫐 <b id="inv-berry">0</b></div>
-      <div class="inv-chip" title="Cactus fruit — desert food (+18 food), mind the spines">🌵 <b id="inv-cactus">0</b></div>
-      <div class="inv-chip" title="Raw meat — cook it by a fire">🥩 <b id="inv-rawmeat">0</b></div>
-      <div class="inv-chip" title="Cooked meat (+55 food)">🍖 <b id="inv-cookedmeat">0</b></div>
-      <div class="inv-chip" title="Raw fish — cook it by a fire">🐟 <b id="inv-rawfish">0</b></div>
-      <div class="inv-chip" title="Cooked fish (+45 food)">🍥 <b id="inv-cookedfish">0</b></div>
-      <div class="inv-chip" title="Alpha pelt — craft the Alpha Cloak">🐺 <b id="inv-pelt">0</b></div>
-      <div class="inv-chip tool" id="chip-axe" title="Stone Axe">🪓 Axe</div>
-      <div class="inv-chip tool" id="chip-spear" title="Spear">🔱 Spear</div>
-      <div class="inv-chip tool" id="chip-cloak" title="Alpha Cloak — night cold bites half as hard">🧥 Cloak</div>
+      <div class="inv-chip" data-i18n-title="inv.t.wood" title="Wood">🪵 <b id="inv-wood">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.stone" title="Stone">🪨 <b id="inv-stone">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.berry" title="Berries">🫐 <b id="inv-berry">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.cactus" title="Cactus fruit — desert food (+18 food), mind the spines">🌵 <b id="inv-cactus">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.rawmeat" title="Raw meat — cook it by a fire">🥩 <b id="inv-rawmeat">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.cookedmeat" title="Cooked meat (+55 food)">🍖 <b id="inv-cookedmeat">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.rawfish" title="Raw fish — cook it by a fire">🐟 <b id="inv-rawfish">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.cookedfish" title="Cooked fish (+45 food)">🍥 <b id="inv-cookedfish">0</b></div>
+      <div class="inv-chip" data-i18n-title="inv.t.pelt" title="Alpha pelt — craft the Alpha Cloak">🐺 <b id="inv-pelt">0</b></div>
+      <div class="inv-chip tool" id="chip-axe" data-i18n-title="inv.t.axe" title="Stone Axe" data-i18n="chip.axe">🪓 Axe</div>
+      <div class="inv-chip tool" id="chip-spear" data-i18n-title="inv.t.spear" title="Spear" data-i18n="chip.spear">🔱 Spear</div>
+      <div class="inv-chip tool" id="chip-cloak" data-i18n-title="inv.t.cloak" title="Alpha Cloak — night cold bites half as hard" data-i18n="chip.cloak">🧥 Cloak</div>
     </div>
 
     <div id="craftbar">
-      <div class="craft-title">CRAFT</div>
-      <button class="craft-btn" id="craft-fire">🔥 Campfire<br><small>5 wood · 3 stone</small></button>
-      <button class="craft-btn" id="craft-axe">🪓 Stone Axe<br><small>3 wood · 2 stone</small></button>
-      <button class="craft-btn" id="craft-spear">🔱 Spear<br><small>4 wood · 2 stone</small></button>
-      <button class="craft-btn" id="craft-wall">🧱 Wooden Wall<br><small>4 wood · blocks wolves</small></button>
-      <button class="craft-btn" id="craft-cloak">🧥 Alpha Cloak<br><small>1 alpha pelt · halves night cold</small></button>
-      <button class="craft-btn" id="eat-btn">🍽 Eat<br><small>key F · no food</small></button>
+      <div class="craft-title" data-i18n="craft.title">CRAFT</div>
+      <div class="craft-grid">
+        <button class="craft-btn" id="craft-fire" data-i18n-html="craft.fire">🔥 Campfire<br><small>5 wood · 3 stone</small></button>
+        <button class="craft-btn" id="craft-axe" data-i18n-html="craft.axe">🪓 Stone Axe<br><small>3 wood · 2 stone</small></button>
+        <button class="craft-btn" id="craft-spear" data-i18n-html="craft.spear">🔱 Spear<br><small>4 wood · 2 stone</small></button>
+        <button class="craft-btn" id="craft-wall" data-i18n-html="craft.wall">🧱 Wooden Wall<br><small>4 wood · blocks wolves</small></button>
+        <button class="craft-btn" id="craft-cloak" data-i18n-html="craft.cloak">🧥 Alpha Cloak<br><small>1 alpha pelt · halves night cold</small></button>
+        <button class="craft-btn" id="eat-btn">🍽 Eat<br><small>key F · no food</small></button>
+      </div>
     </div>
 
-    <div id="hint">WASD — move &nbsp;·&nbsp; Hold E — gather · pick flowers · cook · fish · feed fire &nbsp;·&nbsp; Click / Space — attack (strike when a fish bites!) &nbsp;·&nbsp; F — eat &nbsp;·&nbsp; H — help &nbsp;·&nbsp; M — sound</div>
+    <div id="hint" data-i18n="hint.line">WASD move · Hold E — gather · cook · fish · feed fire · Space / click — attack · F eat · H help · M sound</div>
     <div id="score-line">Wolves repelled: 0 · 🦌 Hunted: 0</div>
   </div>
 
   <div id="death-screen" class="hidden">
     <div class="death-card">
-      <h1>The wilds claim another.</h1>
+      <h1 data-i18n="death.h1">The wilds claim another.</h1>
       <p id="death-stats">You survived 1 day.</p>
-      <button id="restart-btn">Try again (R)</button>
+      <button id="restart-btn" data-i18n="death.restart">Try again (R)</button>
     </div>
   </div>
 
   <div id="title-screen">
     <div class="death-card">
       <h1>🔥 EMBERWILD</h1>
-      <p>Gather by day. Build a fire. Survive the night.</p>
-      <p class="small">Wolves hunt after dark — and the cold bites anyone far from a flame.<br>
-      Hunt deer, fish the pond, cook by the fire, raise walls — and mind the rain: it feeds the fish and starves you.<br>
-      Guard your mind, too: darkness, rain and wolves fray it, and a frayed mind lets the shadows in.<br>
-      Firelight, hot food and flowers restore it. Every third night, the full moon drives the pack wild —<br>
-      and an Alpha wolf stalks the dark. Fell it, and wear its pelt against the cold.<br>
-      A river cuts the wilds in two and the Ember Sands scorch by day — and the wilds live on without you:<br>
-      wolves hunt deer, herds grow, and the thickets spread.</p>
+      <p data-i18n="title.tag">Gather by day. Build a fire. Survive the night.</p>
+      <p class="small" data-i18n-html="title.small">Guard your mind as well as your body — when sanity frays, the shadows come in.<br>
+      Every third night the full moon brings the Alpha. Fell it. Wear it.<br>
+      A river, a scorching desert and a living food chain wait beyond the meadow.</p>
+      <p class="small hidden" id="save-note" data-i18n="title.savebad">An old save from another version is resting here — it can't be loaded, but a new game is always open.</p>
+      <button id="continue-btn" class="hidden" data-i18n="title.continue">▶ Continue</button>
       <button id="start-btn">Begin</button>
+      <div class="lang-row">
+        <button class="lang-opt" data-lang="en">EN</button>
+        <button class="lang-opt" data-lang="zh">中文</button>
+      </div>
     </div>
   </div>
 
   <div id="guide-screen" class="hidden">
     <div class="death-card guide-card">
-      <h1>🌲 How to survive</h1>
+      <h1 data-i18n="guide.h1">🌲 How to survive</h1>
+      <div data-i18n-html="guide.body">
       <p><b>Goal:</b> live as many days as you can. There is no winning — only lasting one more night than yesterday.</p>
       <p class="loop-line">🌲 <b>Gather</b> by day → 🔨 <b>Craft</b> a campfire → 🔥 <b>Light the fire</b> before dark → 🌙 <b>Survive the night</b> → repeat</p>
       <table class="guide-table">
@@ -117,14 +123,16 @@
         <tr><td><b>Click / Space</b></td><td>Attack (also strikes a biting fish)</td><td><b>F</b></td><td>Eat your best food</td></tr>
         <tr><td><b>H</b> or <b>?</b></td><td>Help &amp; feature guide</td><td><b>M</b></td><td>Sound on / off</td></tr>
       </table>
-      <p class="small">Watch three bars: <b>HP</b>, <b>FOOD</b> and <b>MIND</b>. Night cold and hunger drain HP; darkness, rain, fog and wolves fray your MIND — firelight, cooked food and flowers restore it. The map (top right) shows the pinewood, the berry belt, the rocky highland, both ponds, the river and the Ember Sands. A short list of first steps will guide you in game. And when the wilds finally take you, they will tally your days and deeds before you begin again.</p>
-      <button id="guide-start-btn">Start surviving</button>
+      <p class="small">Watch three bars: <b>HP</b>, <b>FOOD</b> and <b>MIND</b>. Night cold and hunger drain HP; darkness, rain, fog and wolves fray your MIND — firelight, cooked food and flowers restore it. The map (top right) shows the pinewood, the berry belt, the rocky highland, both ponds, the river and the Ember Sands. A short list of first steps will guide you in game. The wilds remember you at every dawn — and when they finally take you, they will tally your days and deeds before you begin again.</p>
+      </div>
+      <button id="guide-start-btn" data-i18n="guide.start">Start surviving</button>
     </div>
   </div>
 
   <div id="help-screen" class="hidden">
     <div class="death-card guide-card">
-      <h1>📖 Surviving the Emberwild</h1>
+      <h1 data-i18n="help.h1">📖 Surviving the Emberwild</h1>
+      <div data-i18n-html="help.body">
       <table class="guide-table">
         <tr><td>☀ <b>Day / night</b></td><td>A day lasts 4 minutes. At night you freeze away from firelight, and wolves hunt. Campfires heal you and hold wolves back.</td></tr>
         <tr><td>🌧 <b>Weather</b></td><td>Rain fronts roll in: hunger drains faster and fires burn quicker — but fish bite sooner. Lightning included. <b>Fog</b> rolls in too, thickest at dawn: every light holds a smaller circle and the quiet frays your MIND.</td></tr>
@@ -133,20 +141,27 @@
         <tr><td>🦌 <b>A living world</b></td><td>Wolves hunt deer and rabbits, not just you — a wolf that has eaten leaves you alone, and its kill drops meat you can scavenge. Herds breed back, and berry thickets and flower drifts spread a little every day.</td></tr>
         <tr><td>🧠 <b>Sanity (MIND)</b></td><td>Darkness, rain, wolves and low HP fray it. Firelight (+), cooked food (+10), berries (+4) and picked flowers (+12) restore it. Under 30, shadow creatures drift in; banish them or recover past 50.</td></tr>
         <tr><td>🌕 <b>Full moon</b></td><td>Every 3rd night: brighter dark, faster sanity drain, and a bigger, faster, red-eyed wolf pack that fears fire less.</td></tr>
-        <tr><td>👑 <b>The Alpha &amp; the Cloak</b></td><td>On full-moon nights one huge Alpha wolf stalks you — marked in red on the minimap, tougher and harder-biting than any pack wolf. Fell it and take its pelt: the <b>Alpha Cloak</b> (craft it from 1 pelt) halves the health the night cold takes from you.</td></tr>
+        <tr><td>👑 <b>The Alpha &amp; the Cloak</b></td><td>On full-moon nights one huge Alpha wolf stalks you — marked in red on the minimap. It is tougher than any pack wolf, but a spear, a fire and a wall to kite it around make it a fair fight. Fell it and take its pelt: the <b>Alpha Cloak</b> (craft it from 1 pelt) halves the health the night cold takes from you.</td></tr>
         <tr><td>🔊 <b>Sound</b></td><td>Everything you hear is synthesized live — wind, birdsong, crickets, rain, campfire crackle, howls. <b>M</b> or the speaker button mutes it.</td></tr>
+        <tr><td>💾 <b>Saving</b></td><td>The wilds remember you at every dawn (auto-save), and the Save button in this panel saves on the spot. <b>Continue</b> on the title screen picks the run back up. Death erases the save — the wilds are not kind.</td></tr>
         <tr><td>💀 <b>Death</b></td><td>Death is a tally, not an ending: the screen counts your days and everything your hands did — gathered, fished, cooked, felled, built. Press <b>R</b> to begin again.</td></tr>
         <tr><td>🎣 <b>Fishing</b></td><td>Stand on a pond or river bank and hold <b>E</b> to cast. When the bobber splashes and a <b>!</b> pops, strike with <b>Space</b>/click. Cook fish by a fire.</td></tr>
-        <tr><td>🦌 <b>Hunting</b></td><td>Deer and rabbits graze and bolt when you near — though a long chase tires them out. Your swing hunts them; walk over the meat, cook it by a fire (hold <b>E</b>).</td></tr>
-        <tr><td>🧱 <b>Walls</b></td><td>Craft a wooden wall (4 wood) to block wolves — they will chew through it (80 HP), buying you time.</td></tr>
-        <tr><td>🗺 <b>The wilds</b></td><td>Pinewood (NW, trees), Berry Belt (centre band), Home Meadow (spawn), the Highland (SE, stone), the Ember Sands (SW, cacti and an oasis), two ponds and the river down the east. The minimap shows terrain, water, your fires and you.</td></tr>
+        <tr><td>🦌 <b>Hunting</b></td><td>Deer and rabbits graze and bolt when you near — though a long chase tires them out. Your swing follows the way you last moved (a freshly moved mouse can aim it instead); walk over the meat, cook it by a fire (hold <b>E</b>).</td></tr>
+        <tr><td>🧱 <b>Walls</b></td><td>Craft a wooden wall (4 wood) to block wolves — they will chew through it (220 HP), buying you real time to reach the fire.</td></tr>
+        <tr><td>🗺 <b>The wilds</b></td><td>Pinewood (NW, trees), Berry Belt (centre band), Home Meadow (spawn), the Highland (SE, stone), two ponds and the river down the east. The minimap shows terrain, water, your fires and you.</td></tr>
       </table>
-      <button id="help-close-btn">Back to the wilds (H)</button>
+      </div>
+      <p class="small scroll-hint" data-i18n="help.scroll">▼ scroll for more ▼</p>
+      <div class="help-btn-row">
+        <button id="save-btn" data-i18n="help.save">💾 Save game</button>
+        <button id="help-close-btn" data-i18n="help.close">Back to the wilds (H)</button>
+      </div>
     </div>
   </div>
 </div>
 
 <script src="js/util.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/world.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/render.js"></script>
