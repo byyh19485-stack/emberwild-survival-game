@@ -33,7 +33,8 @@ window.EW = window.EW || {};
     fire: { wood: 5, stone: 3 },
     axe: { wood: 3, stone: 2 },
     spear: { wood: 4, stone: 2 },
-    wall: { wood: 4, stone: 0 }
+    wall: { wood: 4, stone: 0 },
+    cloak: { pelt: 1 } /* paid in alpha pelts, handled specially in craft() */
   };
 
   /* What F / the Eat button consumes, best first. Raw meat and fish keep
@@ -63,10 +64,13 @@ window.EW = window.EW || {};
         facingX: 0, facingY: 1, moving: false, walkPhase: 0,
         gatherTarget: null, gatherProgress: 0,
         attackT: 0, attackCd: 0,
-        hasAxe: false, hasSpear: false,
+        hasAxe: false, hasSpear: false, hasCloak: false,
         coldGrace: 0
       },
-      inv: { wood: 0, stone: 0, berry: 2, rawmeat: 0, cookedmeat: 0, rawfish: 0, cookedfish: 0 },
+      inv: { wood: 0, stone: 0, berry: 2, rawmeat: 0, cookedmeat: 0, rawfish: 0, cookedfish: 0, alphapelt: 0 },
+      /* the death-screen tally: quiet counters at every deed */
+      stats: { wood: 0, stone: 0, berry: 0, fish: 0, cooked: 0, built: 0, alphaKills: 0 },
+      alphaSpawned: false,
       wolves: [], animals: [], pickups: [], particles: [],
       shadows: [], shadowTimer: 5,
       shadowsBanished: 0, flowersPicked: 0, pickAcc: 0,
@@ -102,9 +106,9 @@ window.EW = window.EW || {};
   var el = {};
   ["hp-fill", "hp-num", "food-fill", "food-num", "sanity-fill", "sanity-num", "status-line", "day-label",
    "phase-label", "phase-fill", "toast", "inv-wood", "inv-stone", "inv-berry",
-   "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish",
-   "chip-axe", "chip-spear", "score-line", "death-screen", "death-stats",
-   "craft-fire", "craft-axe", "craft-spear", "craft-wall", "eat-btn",
+   "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish", "inv-pelt",
+   "chip-axe", "chip-spear", "chip-cloak", "score-line", "death-screen", "death-stats",
+   "craft-fire", "craft-axe", "craft-spear", "craft-wall", "craft-cloak", "eat-btn",
    "quest-panel", "quest-done"].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
@@ -149,7 +153,7 @@ window.EW = window.EW || {};
       text: "🎣 A pond bank — hold E to cast a line; strike with Space when the bobber splashes!",
       when: function (s) { return pondEdgeInfo().near; } },
     { id: "moon",
-      text: "🌕 Tomorrow night the full moon rises — stock up on food, fuel and walls tonight.",
+      text: "🌕 Tomorrow night the full moon rises — stock up tonight. And beware: an Alpha wolf stalks full-moon nights. Fell it, and its pelt makes a cloak against the cold.",
       when: function (s) { return s.day % 3 === 2 && s.phaseName === "Dusk"; } }
   ];
   function updateHints() {
@@ -167,7 +171,7 @@ window.EW = window.EW || {};
     var t = state.tutorial;
     if (t.flags[name]) return;
     t.flags[name] = true;
-    EW.sfx.pickup();
+    EW.sfx.quest();
   }
   function syncQuests() {
     var fl = state.tutorial.flags;
@@ -210,8 +214,10 @@ window.EW = window.EW || {};
     el["inv-cookedmeat"].textContent = state.inv.cookedmeat;
     el["inv-rawfish"].textContent = state.inv.rawfish;
     el["inv-cookedfish"].textContent = state.inv.cookedfish;
+    el["inv-pelt"].textContent = state.inv.alphapelt;
     el["chip-axe"].classList.toggle("owned", p.hasAxe);
     el["chip-spear"].classList.toggle("owned", p.hasSpear);
+    el["chip-cloak"].classList.toggle("owned", p.hasCloak);
     el["score-line"].textContent = "Wolves repelled: " + state.wolvesRepelled + " · 🦌 Hunted: " + state.hunted +
       " · 👁 Shadows: " + state.shadowsBanished;
     el["day-label"].textContent = "Day " + state.day + (state.fullMoon ? " 🌕" : "");
@@ -233,6 +239,7 @@ window.EW = window.EW || {};
     afford(el["craft-axe"], RECIPES.axe, p.hasAxe);
     afford(el["craft-spear"], RECIPES.spear, p.hasSpear);
     afford(el["craft-wall"], RECIPES.wall, false);
+    el["craft-cloak"].disabled = p.hasCloak || state.inv.alphapelt < 1;
     var nf = nextFood();
     el["eat-btn"].disabled = !(nf && p.food < 99);
     var eatHtml = nf
@@ -243,16 +250,23 @@ window.EW = window.EW || {};
   }
 
   /* ---------- actions ---------- */
-  function die(statsText) {
+  function die(causeText) {
     if (state.dead) return;
     state.player.hp = 0;
     state.dead = true;
     state.helpOpen = false;
     document.getElementById("help-screen").classList.add("hidden");
-    el["death-stats"].textContent = statsText ||
-      ("You survived " + state.day + (state.day === 1 ? " day" : " days") +
-       ", repelled " + state.wolvesRepelled + (state.wolvesRepelled === 1 ? " wolf" : " wolves") +
-       " and hunted " + state.hunted + (state.hunted === 1 ? " animal." : " animals."));
+    /* The tally of a life: days lasted, and everything the hands did. */
+    var st = state.stats;
+    var lines = [];
+    if (causeText) lines.push(causeText);
+    lines.push("You survived " + state.day + (state.day === 1 ? " day" : " days") + ".");
+    lines.push("🪵 Gathered: " + st.wood + " wood · " + st.stone + " stone · " + st.berry + " berries");
+    lines.push("🎣 Fish caught: " + st.fish + " · 🍖 Meals cooked: " + st.cooked + " · 🔨 Fires & walls built: " + st.built);
+    lines.push("🐺 Wolves felled: " + state.wolvesRepelled + " · 🦌 Hunted: " + state.hunted +
+      " · 👁 Shadows banished: " + state.shadowsBanished +
+      (st.alphaKills > 0 ? " · 👑 Alpha slain!" : ""));
+    el["death-stats"].textContent = lines.join("\n");
     el["death-screen"].classList.remove("hidden");
   }
 
@@ -303,6 +317,16 @@ window.EW = window.EW || {};
 
   function craft(kind) {
     var p = state.player, cost = RECIPES[kind];
+    /* The Alpha Cloak is paid in pelts, not wood and stone. */
+    if (kind === "cloak") {
+      if (p.hasCloak || state.inv.alphapelt < 1) return;
+      state.inv.alphapelt--;
+      p.hasCloak = true;
+      EW.sfx.craft();
+      toast("🧥 Alpha cloak worn — the night cold now bites half as hard.", 3200);
+      EW.spawnParticles(state, p.x, p.y - 8, { count: 12, color: "shade", speedMin: 20, speedMax: 60, life: 0.7, rise: 16 });
+      return;
+    }
     if (state.inv.wood < cost.wood || state.inv.stone < cost.stone) return;
     if (kind === "axe" && p.hasAxe) return;
     if (kind === "spear" && p.hasSpear) return;
@@ -311,6 +335,7 @@ window.EW = window.EW || {};
       if (res === "wet") { toast("💧 Too wet to build in the pond.", 1600); return; }
       if (res === "close") { toast("Too close to another wall.", 1600); return; }
       state.inv.wood -= cost.wood;
+      state.stats.built++;
       EW.sfx.place();
       toast("🧱 Wooden wall raised — wolves will have to chew through it.", 2600);
       var wl = state.world.walls[state.world.walls.length - 1];
@@ -323,6 +348,7 @@ window.EW = window.EW || {};
       var fx = EW.clamp(p.x + p.facingX * 44, 40, EW.WORLD_W - 40);
       var fy = EW.clamp(p.y + p.facingY * 44, 40, EW.WORLD_H - 40);
       state.world.fires.push({ x: fx, y: fy, fuel: 170, flick: Math.random() * 9 });
+      state.stats.built++;
       setQuestFlag("fire");
       EW.sfx.place();
       toast("🔥 Campfire lit — its light keeps wolves and cold away.", 3000);
@@ -332,6 +358,24 @@ window.EW = window.EW || {};
     } else if (kind === "spear") {
       p.hasSpear = true; EW.sfx.craft(); toast("🔱 Spear crafted — clicks and Space hit much harder.", 2800);
     }
+  }
+
+  /* ---------- the Alpha ----------
+     Once per full-moon night, far from the player: a howl, a banner,
+     and a red mark on the minimap. It hunts like any wolf — only more. */
+  function spawnAlpha() {
+    var p = state.player;
+    for (var tries = 0; tries < 8; tries++) {
+      var ang = Math.random() * Math.PI * 2;
+      var d = 900 + Math.random() * 250;
+      var x = EW.clamp(p.x + Math.cos(ang) * d, 60, EW.WORLD_W - 60);
+      var y = EW.clamp(p.y + Math.sin(ang) * d, 60, EW.WORLD_H - 60);
+      if (EW.inWater(state.world, x, y)) continue;
+      state.wolves.push(EW.createAlpha(x, y, state.day));
+      break;
+    }
+    EW.sfx.howl(1);
+    toast("🐺 A monstrous howl rolls over the wilds — THE ALPHA stalks this full-moon night!", 4600);
   }
 
   /* ---------- fishing ----------
@@ -365,6 +409,7 @@ window.EW = window.EW || {};
     var roll = Math.random();
     if (roll < 0.68) {
       state.inv.rawfish++;
+      state.stats.fish++;
       EW.sfx.catchFish();
       EW.spawnParticles(state, f.bx, f.by, { count: 12, color: "berry", speedMin: 30, speedMax: 95, life: 0.6, rise: 34 });
       toast("🐟 Caught a fish! Cook it by a fire (hold E nearby).", 2400);
@@ -419,8 +464,17 @@ window.EW = window.EW || {};
       if (w.hp <= 0 && !w.dead) {
         w.dead = true;
         state.wolvesRepelled++;
-        EW.sfx.wolfDie();
-        if (Math.random() < 0.6) { state.inv.berry += 1; toast("The wolf dropped a berry pouch! 🫐 +1", 1800); }
+        if (w.alpha) {
+          /* The Alpha falls: its pelt drops where it died. */
+          state.stats.alphaKills++;
+          EW.dropPickup(state, w.x, w.y, "alphapelt");
+          EW.sfx.alphaDie();
+          toast("👑 THE ALPHA FALLS! Walk over its pelt — it crafts a cloak against the cold.", 4200);
+          EW.spawnParticles(state, w.x, w.y, { count: 30, color: "shade", speedMin: 30, speedMax: 110, life: 0.9 });
+        } else {
+          EW.sfx.wolfDie();
+          if (Math.random() < 0.6) { state.inv.berry += 1; toast("The wolf dropped a berry pouch! 🫐 +1", 1800); }
+        }
         EW.spawnParticles(state, w.x, w.y, { count: 16, color: "chip", speedMin: 24, speedMax: 80, life: 0.7 });
       }
     }
@@ -472,6 +526,12 @@ window.EW = window.EW || {};
   window.addEventListener("keydown", function (e) {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].indexOf(e.key) >= 0) e.preventDefault();
     keys[e.key.toLowerCase()] = true;
+    if (e.key.toLowerCase() === "m") {
+      EW.sfx.unlock();
+      var nowMuted = EW.sfx.toggleMute();
+      syncMuteBtn();
+      if (state) toast(nowMuted ? "🔇 Sound off — M to bring the wilds back." : "🔊 Sound on.", 1400);
+    }
     if (e.key.toLowerCase() === "h") toggleHelp();
     if (e.key === "Escape" && state && state.helpOpen) toggleHelp(false);
     if (e.key.toLowerCase() === "f") eatBest();
@@ -503,12 +563,23 @@ window.EW = window.EW || {};
     p.facingX = dx / d; p.facingY = dy / d;
   }
 
-  el["craft-fire"].addEventListener("click", function () { craft("fire"); });
-  el["craft-axe"].addEventListener("click", function () { craft("axe"); });
-  el["craft-spear"].addEventListener("click", function () { craft("spear"); });
-  el["craft-wall"].addEventListener("click", function () { craft("wall"); });
-  el["eat-btn"].addEventListener("click", eatBest);
-  document.getElementById("restart-btn").addEventListener("click", restart);
+  el["craft-fire"].addEventListener("click", function () { EW.sfx.click(); craft("fire"); });
+  el["craft-axe"].addEventListener("click", function () { EW.sfx.click(); craft("axe"); });
+  el["craft-spear"].addEventListener("click", function () { EW.sfx.click(); craft("spear"); });
+  el["craft-wall"].addEventListener("click", function () { EW.sfx.click(); craft("wall"); });
+  el["craft-cloak"].addEventListener("click", function () { EW.sfx.click(); craft("cloak"); });
+  el["eat-btn"].addEventListener("click", function () { EW.sfx.click(); eatBest(); });
+  document.getElementById("restart-btn").addEventListener("click", function () { EW.sfx.click(); restart(); });
+
+  /* Sound on/off: the speaker button mirrors the M key. */
+  var muteBtn = document.getElementById("mute-btn");
+  function syncMuteBtn() { muteBtn.textContent = EW.sfx.isMuted() ? "🔇" : "🔊"; }
+  muteBtn.addEventListener("click", function () {
+    EW.sfx.unlock();
+    EW.sfx.toggleMute();
+    syncMuteBtn();
+  });
+  syncMuteBtn();
   /* Title → guide → game: the Begin button opens the how-to-survive
      panel first, so a brand-new player meets the goal, the loop and the
      controls before the wilds do. */
@@ -558,6 +629,7 @@ window.EW = window.EW || {};
     state.cycleT += dt;
     if (state.cycleT >= CYCLE) {
       state.cycleT -= CYCLE; state.day++;
+      state.alphaSpawned = false; /* a new night may bring a new Alpha */
       setQuestFlag("night");
       toast("☀ Day " + state.day + " — you made it through the night.", 3200);
     }
@@ -573,6 +645,11 @@ window.EW = window.EW || {};
     state.isNight = ph.name === "Night";
     /* Every third night the moon comes up full and the pack runs wild. */
     state.fullMoon = state.isNight && (state.day % 3 === 0);
+    /* …and on those nights, one Alpha stalks out of the dark, far off. */
+    if (state.fullMoon && !state.alphaSpawned) {
+      state.alphaSpawned = true;
+      spawnAlpha();
+    }
     state.darkness = darknessAt(state.cycleT);
     if (state.fullMoon) state.darkness *= 0.66; /* moonlight lifts the dark */
     state.duskWarm = duskWarmAt(state.cycleT);
@@ -646,6 +723,7 @@ window.EW = window.EW || {};
         target.hp--;
         var item = EW.RESOURCE_DEFS[target.kind].yieldItem;
         state.inv[item]++;
+        if (state.stats[item] !== undefined) state.stats[item]++;
         if (item === "wood") {
           state.tutorial.woodCount++;
           if (state.tutorial.woodCount >= 3) setQuestFlag("wood");
@@ -684,6 +762,7 @@ window.EW = window.EW || {};
       if (Math.random() < dt * 7) EW.sfx.cook();
       if (state.cookAcc >= 0.7) {
         state.cookAcc = 0;
+        state.stats.cooked++;
         if (state.inv.rawmeat > 0) { state.inv.rawmeat--; state.inv.cookedmeat++; toast("🍖 Cooked meat ready — F to eat (+55 food).", 1700); }
         else { state.inv.rawfish--; state.inv.cookedfish++; toast("🍥 Cooked fish ready — F to eat (+45 food).", 1700); }
         EW.sfx.pickup();
@@ -766,7 +845,8 @@ window.EW = window.EW || {};
       p.coldGrace += dt;
       if (p.coldGrace > 2.5) {
         state.freezing = true;
-        p.hp -= 1.15 * dt;
+        /* the Alpha cloak blunts the night cold to half its bite */
+        p.hp -= (p.hasCloak ? 0.575 : 1.15) * dt;
         state.statusText = "🥶 Freezing! Get to a campfire";
         if (p.hp <= 0) die("The cold took you on day " + state.day + ".");
       } else {
@@ -850,6 +930,14 @@ window.EW = window.EW || {};
     var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
     lastTs = ts;
     update(dt);
+    /* feed the ambient soundscape the world's current mood */
+    var nfFire = EW.nearestFire(state.world, state.player.x, state.player.y, 400);
+    EW.sfx.setScene({
+      started: state.started, dead: state.dead,
+      night: state.isNight, raining: state.weather.kind === "rain",
+      sanity: state.player.sanity,
+      nearFire: nfFire ? EW.dist(state.player.x, state.player.y, nfFire.x, nfFire.y) : 999
+    });
     EW.render(state);
     EW.drawMinimap(state, minimapCtx, 148);
     syncHud();
@@ -904,6 +992,10 @@ window.EW = window.EW || {};
       state.inv.rawmeat += 2; state.inv.cookedmeat += 1;
       state.inv.rawfish += 1; state.inv.cookedfish += 1;
     },
+    spawnAlphaNow: function () { spawnAlpha(); var a = state.wolves[state.wolves.length - 1]; return a && a.alpha ? { x: a.x, y: a.y, hp: a.hp, r: a.r } : null; },
+    dieNow: function () { die(); },
+    craftCloak: function () { craft("cloak"); return state.player.hasCloak; },
+    sfxState: function () { return { muted: EW.sfx.isMuted() }; },
     placeWallAhead: function () { return placeWallSegment(); },
     forceBite: function () {
       if (state.fishing) { state.fishing.stage = "bite"; state.fishing.t = 0.9; state.fishing.biteFx = true; }

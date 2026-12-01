@@ -13,6 +13,19 @@ EW.createWolf = function (x, y, day) {
   };
 };
 
+/* The Alpha: one monstrous wolf that stalks every full-moon night.
+   Half again as large, four times as tough, a touch quicker, harder
+   biting, and barely afraid of fire at all. Its pelt is the prize. */
+EW.createAlpha = function (x, y, day) {
+  var w = EW.createWolf(x, y, day);
+  w.alpha = true;
+  w.frenzy = true;
+  w.r = 27;
+  w.hp = w.maxHp = (30 + day * 4) * 4;
+  w.speed = w.speed * 1.08;
+  return w;
+};
+
 /* Spawn wolves just outside the camera view at night. On a full-moon
    night the pack runs bigger, faster and braver — frenzied, red-eyed,
    and far less afraid of the fire. */
@@ -30,6 +43,8 @@ EW.spawnWolfPack = function (state) {
   var w = EW.createWolf(x, y, state.day);
   if (state.fullMoon) w.frenzy = true;
   state.wolves.push(w);
+  /* now and then the new arrival announces the pack */
+  if (Math.random() < 0.3) EW.sfx.howl(0.45);
 };
 
 EW.updateWolves = function (state, dt) {
@@ -39,8 +54,9 @@ EW.updateWolves = function (state, dt) {
     w = state.wolves[i];
     if (w.dead) { state.wolves.splice(i, 1); continue; }
     var d = EW.dist(w.x, w.y, p.x, p.y);
-    /* Wolves shy away from a lit campfire's heart — frenzied ones less so. */
-    var fire = EW.nearestFire(state.world, w.x, w.y, w.frenzy ? 66 : 120);
+    /* Wolves shy away from a lit campfire's heart — frenzied ones less
+       so, and the Alpha barely at all. */
+    var fire = EW.nearestFire(state.world, w.x, w.y, w.alpha ? 44 : (w.frenzy ? 66 : 120));
     var fleeing = !!fire;
     var tx = fleeing ? w.x * 2 - fire.x : p.x;
     var ty = fleeing ? w.y * 2 - fire.y : p.y;
@@ -72,9 +88,10 @@ EW.updateWolves = function (state, dt) {
     if (w.biteCd > 0) w.biteCd -= dt;
     if (w.hitFlash > 0) w.hitFlash -= dt;
     /* Bite. */
-    if (!fleeing && d < 36 && w.biteCd <= 0 && !state.dead) {
+    if (!fleeing && d < w.r + 19 && w.biteCd <= 0 && !state.dead) {
       w.biteCd = 0.95;
-      state.damagePlayer(w.frenzy ? 10 : 8, w.frenzy ? "A frenzied wolf tore into you!" : "A wolf tore into you!");
+      state.damagePlayer(w.alpha ? 14 : (w.frenzy ? 10 : 8),
+        w.alpha ? "👑 The Alpha tore into you!" : (w.frenzy ? "A frenzied wolf tore into you!" : "A wolf tore into you!"));
     }
     /* Dawn drives them off. */
     if (!state.isNight && state.phaseName !== "Dusk") {

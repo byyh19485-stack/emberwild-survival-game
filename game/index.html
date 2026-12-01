@@ -41,6 +41,7 @@
 
     <canvas id="minimap" width="148" height="148" title="Map of the wilds"></canvas>
     <button id="help-btn" title="Help (H)">?</button>
+    <button id="mute-btn" title="Sound on/off (M)">🔊</button>
 
     <div id="quest-panel">
       <div class="quest-title">🌱 First steps</div>
@@ -62,8 +63,10 @@
       <div class="inv-chip" title="Cooked meat (+55 food)">🍖 <b id="inv-cookedmeat">0</b></div>
       <div class="inv-chip" title="Raw fish — cook it by a fire">🐟 <b id="inv-rawfish">0</b></div>
       <div class="inv-chip" title="Cooked fish (+45 food)">🍥 <b id="inv-cookedfish">0</b></div>
+      <div class="inv-chip" title="Alpha pelt — craft the Alpha Cloak">🐺 <b id="inv-pelt">0</b></div>
       <div class="inv-chip tool" id="chip-axe" title="Stone Axe">🪓 Axe</div>
       <div class="inv-chip tool" id="chip-spear" title="Spear">🔱 Spear</div>
+      <div class="inv-chip tool" id="chip-cloak" title="Alpha Cloak — night cold bites half as hard">🧥 Cloak</div>
     </div>
 
     <div id="craftbar">
@@ -72,10 +75,11 @@
       <button class="craft-btn" id="craft-axe">🪓 Stone Axe<br><small>3 wood · 2 stone</small></button>
       <button class="craft-btn" id="craft-spear">🔱 Spear<br><small>4 wood · 2 stone</small></button>
       <button class="craft-btn" id="craft-wall">🧱 Wooden Wall<br><small>4 wood · blocks wolves</small></button>
+      <button class="craft-btn" id="craft-cloak">🧥 Alpha Cloak<br><small>1 alpha pelt · halves night cold</small></button>
       <button class="craft-btn" id="eat-btn">🍽 Eat<br><small>key F · no food</small></button>
     </div>
 
-    <div id="hint">WASD — move &nbsp;·&nbsp; Hold E — gather · pick flowers · cook · fish · feed fire &nbsp;·&nbsp; Click / Space — attack (strike when a fish bites!) &nbsp;·&nbsp; F — eat &nbsp;·&nbsp; H — help</div>
+    <div id="hint">WASD — move &nbsp;·&nbsp; Hold E — gather · pick flowers · cook · fish · feed fire &nbsp;·&nbsp; Click / Space — attack (strike when a fish bites!) &nbsp;·&nbsp; F — eat &nbsp;·&nbsp; H — help &nbsp;·&nbsp; M — sound</div>
     <div id="score-line">Wolves repelled: 0 · 🦌 Hunted: 0</div>
   </div>
 
@@ -94,7 +98,8 @@
       <p class="small">Wolves hunt after dark — and the cold bites anyone far from a flame.<br>
       Hunt deer, fish the pond, cook by the fire, raise walls — and mind the rain: it feeds the fish and starves you.<br>
       Guard your mind, too: darkness, rain and wolves fray it, and a frayed mind lets the shadows in.<br>
-      Firelight, hot food and flowers restore it. Every third night, the full moon drives the pack wild.</p>
+      Firelight, hot food and flowers restore it. Every third night, the full moon drives the pack wild —<br>
+      and an Alpha wolf stalks the dark. Fell it, and wear its pelt against the cold.</p>
       <button id="start-btn">Begin</button>
     </div>
   </div>
@@ -107,9 +112,9 @@
       <table class="guide-table">
         <tr><td><b>W A S D</b> / arrows</td><td>Move</td><td><b>Hold E</b></td><td>Gather · pick flowers · cook · fish · feed the fire</td></tr>
         <tr><td><b>Click / Space</b></td><td>Attack (also strikes a biting fish)</td><td><b>F</b></td><td>Eat your best food</td></tr>
-        <tr><td><b>H</b> or <b>?</b></td><td>Help &amp; feature guide</td><td><b>R</b></td><td>Restart after death</td></tr>
+        <tr><td><b>H</b> or <b>?</b></td><td>Help &amp; feature guide</td><td><b>M</b></td><td>Sound on / off</td></tr>
       </table>
-      <p class="small">Watch three bars: <b>HP</b>, <b>FOOD</b> and <b>MIND</b>. Night cold and hunger drain HP; darkness, rain and wolves fray your MIND — firelight, cooked food and flowers restore it. The map (top right) shows the pinewood, the berry belt, the rocky highland and both ponds. A short list of first steps will guide you in game.</p>
+      <p class="small">Watch three bars: <b>HP</b>, <b>FOOD</b> and <b>MIND</b>. Night cold and hunger drain HP; darkness, rain and wolves fray your MIND — firelight, cooked food and flowers restore it. The map (top right) shows the pinewood, the berry belt, the rocky highland and both ponds. A short list of first steps will guide you in game. And when the wilds finally take you, they will tally your days and deeds before you begin again.</p>
       <button id="guide-start-btn">Start surviving</button>
     </div>
   </div>
@@ -122,6 +127,9 @@
         <tr><td>🌧 <b>Weather</b></td><td>Rain fronts roll in: hunger drains faster and fires burn quicker — but fish bite sooner. Lightning included.</td></tr>
         <tr><td>🧠 <b>Sanity (MIND)</b></td><td>Darkness, rain, wolves and low HP fray it. Firelight (+), cooked food (+10), berries (+4) and picked flowers (+12) restore it. Under 30, shadow creatures drift in; banish them or recover past 50.</td></tr>
         <tr><td>🌕 <b>Full moon</b></td><td>Every 3rd night: brighter dark, faster sanity drain, and a bigger, faster, red-eyed wolf pack that fears fire less.</td></tr>
+        <tr><td>👑 <b>The Alpha &amp; the Cloak</b></td><td>On full-moon nights one huge Alpha wolf stalks you — marked in red on the minimap, tougher and harder-biting than any pack wolf. Fell it and take its pelt: the <b>Alpha Cloak</b> (craft it from 1 pelt) halves the health the night cold takes from you.</td></tr>
+        <tr><td>🔊 <b>Sound</b></td><td>Everything you hear is synthesized live — wind, birdsong, crickets, rain, campfire crackle, howls. <b>M</b> or the speaker button mutes it.</td></tr>
+        <tr><td>💀 <b>Death</b></td><td>Death is a tally, not an ending: the screen counts your days and everything your hands did — gathered, fished, cooked, felled, built. Press <b>R</b> to begin again.</td></tr>
         <tr><td>🎣 <b>Fishing</b></td><td>Stand on a pond bank and hold <b>E</b> to cast. When the bobber splashes and a <b>!</b> pops, strike with <b>Space</b>/click. Cook fish by a fire.</td></tr>
         <tr><td>🦌 <b>Hunting</b></td><td>Deer and rabbits graze and bolt when you near. Your swing hunts them; walk over the meat, cook it by a fire (hold <b>E</b>).</td></tr>
         <tr><td>🧱 <b>Walls</b></td><td>Craft a wooden wall (4 wood) to block wolves — they will chew through it (80 HP), buying you time.</td></tr>

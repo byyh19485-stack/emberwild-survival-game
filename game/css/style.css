@@ -113,6 +113,13 @@ canvas#game { width: 100%; height: 100%; display: block; }
   cursor: pointer; font-family: inherit; box-shadow: 0 3px 10px rgba(0,0,0,.35);
 }
 #help-btn:hover { border-color: #ffcf7d; background: rgba(46,38,20,.92); }
+#mute-btn {
+  position: absolute; top: 214px; right: 56px; width: 34px; height: 34px;
+  border-radius: 50%; border: 1px solid rgba(232,216,175,.4);
+  background: rgba(26,25,18,.85); color: #ffe1a8; font-size: 15px;
+  cursor: pointer; font-family: inherit; box-shadow: 0 3px 10px rgba(0,0,0,.35);
+}
+#mute-btn:hover { border-color: #ffcf7d; background: rgba(46,38,20,.92); }
 
 /* contextual hint line, under the main toast */
 #hint-toast {
@@ -165,6 +172,7 @@ canvas#game { width: 100%; height: 100%; display: block; }
 }
 .death-card h1 { font-size: 34px; margin-bottom: 12px; letter-spacing: .03em; }
 .death-card p { font-size: 16.5px; margin-bottom: 8px; color: #e8dcbc; }
+#death-stats { white-space: pre-line; line-height: 1.55; font-size: 15.5px; }
 .death-card p.small { font-size: 13.5px; color: #b9ac8d; }
 .death-card button {
   margin-top: 14px; background: #e07b2a; border: none; color: #fff;

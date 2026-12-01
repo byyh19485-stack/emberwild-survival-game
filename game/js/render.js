@@ -366,6 +366,26 @@ function drawPlayer(ctx, p, t) {
   ctx.translate(0, bob * 0.4);
   ctx.scale(1, breathe);
   var lp = p.moving ? Math.sin(p.walkPhase) * 6 : 0;
+  /* the Alpha cloak: a dark wolf-pelt cape trailing behind the facing,
+     swaying a step behind the stride */
+  if (p.hasCloak) {
+    ctx.save();
+    var swayC = p.moving ? Math.sin(p.walkPhase - 0.7) * 3 : Math.sin(t * 2) * 0.8;
+    ctx.translate(-p.facingX * 8, -p.facingY * 8 + 5);
+    ctx.rotate(Math.atan2(p.facingY, p.facingX) + Math.PI / 2);
+    ctx.fillStyle = "#2e2a33";
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -8);
+    ctx.quadraticCurveTo(-10.5, 6, -5.5 + swayC * 0.4, 15 + Math.abs(swayC) * 0.4);
+    ctx.quadraticCurveTo(0, 18.5, 5.5 + swayC * 0.4, 15 + Math.abs(swayC) * 0.4);
+    ctx.quadraticCurveTo(10.5, 6, 8.5, -8);
+    ctx.quadraticCurveTo(0, -11.5, -8.5, -8);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(16,14,20,0.8)"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "rgba(122,127,134,0.5)";
+    ctx.beginPath(); ctx.ellipse(0, -7.5, 7.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   /* legs + boots */
   ctx.fillStyle = PAL.pants;
   ctx.fillRect(-9 + lp * 0.5, 5, 6.5, 9);
@@ -448,12 +468,13 @@ function drawWolf(ctx, w, t) {
   ctx.save(); ctx.translate(w.x, w.y);
   softShadow(ctx, 1, 12, 21, 6.5);
   var bob = Math.sin(w.walkPhase) * 1.6;
-  ctx.scale(w.facing, 1);
+  ctx.scale(w.facing * (w.alpha ? 1.6 : 1), w.alpha ? 1.6 : 1);
   ctx.translate(0, bob * 0.35);
   var flash = w.hitFlash > 0;
-  var body = flash ? "#c3c7cf" : PAL.wolf;
-  var dark = flash ? "#a9adb6" : PAL.wolfDark;
-  var light = flash ? "#d6dae3" : PAL.wolfLight;
+  /* the Alpha wears a darker, heavier pelt than any pack wolf */
+  var body = flash ? "#c3c7cf" : (w.alpha ? "#3b3e44" : PAL.wolf);
+  var dark = flash ? "#a9adb6" : (w.alpha ? "#232529" : PAL.wolfDark);
+  var light = flash ? "#d6dae3" : (w.alpha ? "#585c63" : PAL.wolfLight);
   /* tail, wagging slow and low */
   ctx.strokeStyle = dark; ctx.lineWidth = 5; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(-16, -4); ctx.quadraticCurveTo(-26, -8 + Math.sin(t * 6 + w.walkPhase) * 2, -29, -2); ctx.stroke();
@@ -487,8 +508,14 @@ function drawWolf(ctx, w, t) {
   ctx.beginPath(); ctx.moveTo(18, -16); ctx.lineTo(22.4, -21.5); ctx.lineTo(24, -14); ctx.closePath(); ctx.fill();
   ctx.fillStyle = "rgba(20,20,24,0.65)";
   ctx.beginPath(); ctx.moveTo(12.6, -16.4); ctx.lineTo(13.4, -20); ctx.lineTo(15.6, -16.8); ctx.closePath(); ctx.fill();
-  /* eye — glows at night; under a full moon it burns bigger and redder */
-  if (w.frenzy) {
+  /* eye — glows at night; under a full moon it burns bigger and redder,
+     and the Alpha's burns biggest of all */
+  if (w.alpha) {
+    ctx.fillStyle = "rgba(255,60,40,0.4)";
+    ctx.beginPath(); ctx.arc(19.5, -10, 6.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ff2413";
+    ctx.beginPath(); ctx.arc(19.5, -10, 3.6, 0, Math.PI * 2); ctx.fill();
+  } else if (w.frenzy) {
     ctx.fillStyle = "rgba(255,60,40,0.35)";
     ctx.beginPath(); ctx.arc(19.5, -10, 4.6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ff2d1e";
@@ -499,11 +526,12 @@ function drawWolf(ctx, w, t) {
   }
   ctx.restore();
 
-  /* hp sliver when hurt */
+  /* hp sliver when hurt — the Alpha's rides higher and wider */
   if (w.hp < w.maxHp) {
-    ctx.save(); ctx.translate(w.x, w.y - 30);
-    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(-16, 0, 32, 4.5);
-    ctx.fillStyle = "#e04c3c"; ctx.fillRect(-15, 1, 30 * EW.clamp(w.hp / w.maxHp, 0, 1), 2.5);
+    var bw = w.alpha ? 52 : 32;
+    ctx.save(); ctx.translate(w.x, w.y - (w.alpha ? 50 : 30));
+    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(-bw / 2, 0, bw, 4.5);
+    ctx.fillStyle = "#e04c3c"; ctx.fillRect(-bw / 2 + 1, 1, (bw - 2) * EW.clamp(w.hp / w.maxHp, 0, 1), 2.5);
     ctx.restore();
   }
 }
@@ -735,7 +763,18 @@ function drawWall(ctx, w) {
 function drawPickup(ctx, pk, t) {
   ctx.save(); ctx.translate(pk.x, pk.y + Math.sin(pk.t * 3) * 1.6);
   softShadow(ctx, 0, 4, 11, 3.6);
-  if (pk.kind === "rawfish") {
+  if (pk.kind === "alphapelt") {
+    /* the Alpha's pelt: a broad dark hide with a pale ruff at one end */
+    ctx.fillStyle = "#2c2e33";
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 9, -0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(12,12,16,0.8)"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = "rgba(122,127,134,0.55)";
+    ctx.beginPath(); ctx.ellipse(-3, -2.5, 8.5, 4.6, -0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#585c63";
+    ctx.beginPath(); ctx.ellipse(-9, -3, 4.6, 3.4, -0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,36,19,0.85)";
+    ctx.beginPath(); ctx.arc(-10.5, -3.6, 1.1, 0, Math.PI * 2); ctx.fill();
+  } else if (pk.kind === "rawfish") {
     ctx.fillStyle = "#93a9b2";
     ctx.beginPath(); ctx.ellipse(0, 0, 10, 4.6, -0.3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(8, -1); ctx.lineTo(14, -5); ctx.lineTo(14, 3); ctx.closePath(); ctx.fill();
@@ -1182,6 +1221,16 @@ EW.drawMinimap = function (state, mctx, size) {
     mctx.fillStyle = "#ffb347";
     mctx.strokeStyle = "rgba(30,16,0,0.8)"; mctx.lineWidth = 1;
     mctx.beginPath(); mctx.arc(f.x * s, f.y * s, 3, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+  }
+  /* the Alpha, while it lives: a red mark no one should walk toward */
+  if (state.wolves) {
+    for (i = 0; i < state.wolves.length; i++) {
+      var aw = state.wolves[i];
+      if (!aw.alpha || aw.dead) continue;
+      mctx.fillStyle = "#ff3524";
+      mctx.strokeStyle = "rgba(20,0,0,0.85)"; mctx.lineWidth = 1;
+      mctx.beginPath(); mctx.arc(aw.x * s, aw.y * s, 3.6, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    }
   }
   /* the player: a white arrow on the facing */
   var p = state.player;
