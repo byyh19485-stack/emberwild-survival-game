@@ -9,13 +9,15 @@ EW.createWolf = function (x, y, day) {
     hp: 30 + day * 4, maxHp: 30 + day * 4,
     speed: 118 + Math.min(30, day * 3),
     biteCd: 0, hitFlash: 0, walkPhase: Math.random() * 6,
-    facing: 1, dead: false
+    facing: 1, dead: false, frenzy: false
   };
 };
 
-/* Spawn wolves just outside the camera view at night. */
+/* Spawn wolves just outside the camera view at night. On a full-moon
+   night the pack runs bigger, faster and braver — frenzied, red-eyed,
+   and far less afraid of the fire. */
 EW.spawnWolfPack = function (state) {
-  var want = Math.min(2 + state.day, 6);
+  var want = state.fullMoon ? Math.min(3 + state.day, 8) : Math.min(2 + state.day, 6);
   var alive = 0, i;
   for (i = 0; i < state.wolves.length; i++) if (!state.wolves[i].dead) alive++;
   if (alive >= want) return;
@@ -25,7 +27,9 @@ EW.spawnWolfPack = function (state) {
   var x = EW.clamp(p.x + Math.cos(ang) * d, 40, EW.WORLD_W - 40);
   var y = EW.clamp(p.y + Math.sin(ang) * d, 40, EW.WORLD_H - 40);
   if (EW.inWater(state.world, x, y)) return;
-  state.wolves.push(EW.createWolf(x, y, state.day));
+  var w = EW.createWolf(x, y, state.day);
+  if (state.fullMoon) w.frenzy = true;
+  state.wolves.push(w);
 };
 
 EW.updateWolves = function (state, dt) {
@@ -35,13 +39,13 @@ EW.updateWolves = function (state, dt) {
     w = state.wolves[i];
     if (w.dead) { state.wolves.splice(i, 1); continue; }
     var d = EW.dist(w.x, w.y, p.x, p.y);
-    /* Wolves shy away from a lit campfire's heart. */
-    var fire = EW.nearestFire(state.world, w.x, w.y, 120);
+    /* Wolves shy away from a lit campfire's heart — frenzied ones less so. */
+    var fire = EW.nearestFire(state.world, w.x, w.y, w.frenzy ? 66 : 120);
     var fleeing = !!fire;
     var tx = fleeing ? w.x * 2 - fire.x : p.x;
     var ty = fleeing ? w.y * 2 - fire.y : p.y;
     var ang = Math.atan2(ty - w.y, tx - w.x);
-    var sp = w.speed * (fleeing ? 1.15 : 1);
+    var sp = w.speed * (fleeing ? 1.15 : 1) * (w.frenzy ? 1.18 : 1);
     if (d > 30 || fleeing) {
       var nx = w.x + Math.cos(ang) * sp * dt;
       var ny = w.y + Math.sin(ang) * sp * dt;
@@ -70,7 +74,7 @@ EW.updateWolves = function (state, dt) {
     /* Bite. */
     if (!fleeing && d < 36 && w.biteCd <= 0 && !state.dead) {
       w.biteCd = 0.95;
-      state.damagePlayer(8, "A wolf tore into you!");
+      state.damagePlayer(w.frenzy ? 10 : 8, w.frenzy ? "A frenzied wolf tore into you!" : "A wolf tore into you!");
     }
     /* Dawn drives them off. */
     if (!state.isNight && state.phaseName !== "Dusk") {
@@ -194,6 +198,67 @@ EW.updatePickups = function (state, dt) {
       EW.sfx.pickup();
       EW.spawnParticles(state, pk.x, pk.y - 6, { count: 5, color: "berry", speedMin: 14, speedMax: 36, life: 0.45, rise: 18 });
       state.pickups.splice(i, 1);
+    }
+  }
+};
+
+/* ---- shadow creatures: what a fraying mind lets in ----
+   When sanity falls under 30 they gather at the edge of sight and drift
+   in, all whisper and red eyes. Their claws hurt less than a wolf's bite,
+   and unravelling one clears the head a little. If sanity recovers past
+   50 they lose their grip and fade away. Walls mean nothing to them. */
+EW.createShadow = function (x, y) {
+  return {
+    x: x, y: y, r: 13,
+    hp: 20, maxHp: 20,
+    speed: 94,
+    biteCd: 0, hitFlash: 0, walkPhase: Math.random() * 6,
+    facing: 1, dead: false, fade: 0, wob: Math.random() * 9
+  };
+};
+
+EW.updateShadows = function (state, dt) {
+  var p = state.player;
+  /* Spawn while the mind is frayed, a couple at a time, off-screen. */
+  state.shadowTimer -= dt;
+  var alive = 0, i;
+  for (i = 0; i < state.shadows.length; i++) if (!state.shadows[i].dead) alive++;
+  if (p.sanity < 30 && alive < 2 && state.shadowTimer <= 0 && !state.dead) {
+    state.shadowTimer = 6;
+    var ang = Math.random() * Math.PI * 2;
+    var d = 500 + Math.random() * 140;
+    var sx = EW.clamp(p.x + Math.cos(ang) * d, 36, EW.WORLD_W - 36);
+    var sy = EW.clamp(p.y + Math.sin(ang) * d, 36, EW.WORLD_H - 36);
+    if (!EW.inWater(state.world, sx, sy)) state.shadows.push(EW.createShadow(sx, sy));
+  }
+  for (i = state.shadows.length - 1; i >= 0; i--) {
+    var s = state.shadows[i];
+    if (s.dead) { state.shadows.splice(i, 1); continue; }
+    if (s.hitFlash > 0) s.hitFlash -= dt;
+    if (s.biteCd > 0) s.biteCd -= dt;
+    var distP = EW.dist(s.x, s.y, p.x, p.y);
+    if (p.sanity >= 50) {
+      /* The mind steadies — the shadows thin and slip away. */
+      s.fade -= dt * 0.7;
+      var away = Math.atan2(s.y - p.y, s.x - p.x);
+      s.x += Math.cos(away) * 46 * dt;
+      s.y += Math.sin(away) * 46 * dt;
+      if (s.fade <= 0) { state.shadows.splice(i, 1); continue; }
+    } else {
+      s.fade = Math.min(1, s.fade + dt * 0.9);
+      if (distP > 30) {
+        var ang2 = Math.atan2(p.y - s.y, p.x - s.x);
+        var wob = Math.sin(state.time * 2.6 + s.wob) * 0.55;
+        s.x += Math.cos(ang2 + wob * 0.4) * s.speed * dt;
+        s.y += Math.sin(ang2 + wob * 0.4) * s.speed * dt;
+        s.walkPhase += dt * 7;
+        s.facing = Math.cos(ang2) >= 0 ? 1 : -1;
+      }
+      /* Claw. */
+      if (distP < 34 && s.biteCd <= 0 && !state.dead) {
+        s.biteCd = 1.15;
+        state.damagePlayer(5, "👁 A shadow clawed at you!");
+      }
     }
   }
 };

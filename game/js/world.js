@@ -24,6 +24,7 @@ EW.createWorld = function (seed) {
     patches: [],       // ground colour patches
     grass: [],         // decorative tufts
     flowers: [],       // decorative flower dots
+    flowerPatches: [], // pickable flower clusters {x,y,r,picked,regrow,c,sway}
     stars: [],         // night sky sparkles (screen space, fixed)
     spawn: { x: 1300, y: 1300 }
   };
@@ -81,6 +82,27 @@ EW.createWorld = function (seed) {
   place("rock", 64, 24);
   place("bush", 46, 20);
 
+  /* Pickable flower patches: a held breath of colour in the wilds.
+     Picking one steadies the mind; the patch blooms again the next day. */
+  var fpPlaced = 0, fpGuard = 0;
+  while (fpPlaced < 24 && fpGuard < 24 * 60) {
+    fpGuard++;
+    x = EW.randRange(rng, 80, EW.WORLD_W - 80);
+    y = EW.randRange(rng, 80, EW.WORLD_H - 80);
+    if (!farFromSpawn(x, y, 110)) continue;
+    if (inPond(x, y, 34)) continue;
+    var fpOk = true;
+    for (var fj = 0; fj < world.resources.length; fj++) {
+      if (EW.dist(x, y, world.resources[fj].x, world.resources[fj].y) < 46) { fpOk = false; break; }
+    }
+    if (!fpOk) continue;
+    world.flowerPatches.push({
+      x: x, y: y, r: 18, picked: false, regrow: 0,
+      c: rng(), sway: rng() * Math.PI * 2
+    });
+    fpPlaced++;
+  }
+
   return world;
 };
 
@@ -92,6 +114,18 @@ EW.nearestResource = function (world, x, y, range) {
     if (r.hp <= 0) continue;
     var d = EW.dist(x, y, r.x, r.y) - r.r;
     if (d < bestD) { bestD = d; best = r; }
+  }
+  return best;
+};
+
+/* Find the closest unpicked flower patch to a point within `range`. */
+EW.nearestFlower = function (world, x, y, range) {
+  var best = null, bestD = range;
+  for (var i = 0; i < world.flowerPatches.length; i++) {
+    var f = world.flowerPatches[i];
+    if (f.picked) continue;
+    var d = EW.dist(x, y, f.x, f.y) - f.r;
+    if (d < bestD) { bestD = d; best = f; }
   }
   return best;
 };

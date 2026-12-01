@@ -35,6 +35,9 @@ canvas#game { width: 100%; height: 100%; display: block; }
 .fill { height: 100%; width: 100%; transition: width .18s linear; }
 .fill.hp { background: linear-gradient(90deg, #d93a3a, #f0643c); }
 .fill.food { background: linear-gradient(90deg, #e09a26, #f5c04e); }
+.fill.sanity { background: linear-gradient(90deg, #6d4bb8, #a678ff); }
+.fill.sanity.low { animation: sanityPulse .7s ease-in-out infinite alternate; }
+@keyframes sanityPulse { from { filter: brightness(.65); } to { filter: brightness(1.6); } }
 .bar-num { font-size: 12px; width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
 #status-line { font-size: 12px; color: #bfe3c0; min-height: 15px; }
 

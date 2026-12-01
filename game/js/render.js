@@ -201,9 +201,16 @@ function drawWolf(ctx, w, t) {
   /* ears */
   ctx.beginPath(); ctx.moveTo(11, -15); ctx.lineTo(13, -22); ctx.lineTo(17, -16); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(18, -16); ctx.lineTo(22, -21); ctx.lineTo(24, -14); ctx.closePath(); ctx.fill();
-  /* eye — glows at night */
-  ctx.fillStyle = "#ff5347";
-  ctx.beginPath(); ctx.arc(19.5, -10, 1.9, 0, Math.PI * 2); ctx.fill();
+  /* eye — glows at night; under a full moon it burns bigger and redder */
+  if (w.frenzy) {
+    ctx.fillStyle = "rgba(255,60,40,0.35)";
+    ctx.beginPath(); ctx.arc(19.5, -10, 4.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ff2d1e";
+    ctx.beginPath(); ctx.arc(19.5, -10, 2.6, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = "#ff5347";
+    ctx.beginPath(); ctx.arc(19.5, -10, 1.9, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 
   /* hp sliver when hurt */
@@ -274,6 +281,76 @@ function drawAnimal(ctx, a, t) {
     ctx.save(); ctx.translate(a.x, a.y - 30);
     ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(-14, 0, 28, 4.5);
     ctx.fillStyle = "#e0a03c"; ctx.fillRect(-13, 1, 26 * EW.clamp(a.hp / a.maxHp, 0, 1), 2.5);
+    ctx.restore();
+  }
+}
+
+function drawFlowerPatch(ctx, f, t) {
+  ctx.save(); ctx.translate(f.x, f.y);
+  ctx.fillStyle = "rgba(0,0,0,0.16)";
+  ctx.beginPath(); ctx.ellipse(1, 6, 17, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  var heads = [[-11, -3], [-4, -8], [4, -6], [11, -2], [0, -1], [-7, 3], [8, 3]];
+  var cols = f.c > 0.66 ? ["#e8e6f7", "#cfc6f2"] : (f.c > 0.33 ? ["#f2d06b", "#e8b93e"] : ["#e58bb1", "#d16a96"]);
+  for (var i = 0; i < heads.length; i++) {
+    var hx = heads[i][0], hy = heads[i][1];
+    var sway = Math.sin(t * 1.4 + f.sway + i * 1.3) * 1.1;
+    /* stem */
+    ctx.strokeStyle = "#3c6636"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(hx * 0.7, 5); ctx.lineTo(hx + sway, hy); ctx.stroke();
+    if (!f.picked) {
+      /* petals + heart */
+      ctx.fillStyle = cols[0];
+      ctx.beginPath();
+      ctx.arc(hx + sway - 2.4, hy, 2.3, 0, Math.PI * 2);
+      ctx.arc(hx + sway + 2.4, hy, 2.3, 0, Math.PI * 2);
+      ctx.arc(hx + sway, hy - 2.4, 2.3, 0, Math.PI * 2);
+      ctx.arc(hx + sway, hy + 2.2, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff3c4";
+      ctx.beginPath(); ctx.arc(hx + sway, hy, 1.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      /* picked bare: a cropped bud, waiting for tomorrow */
+      ctx.fillStyle = cols[1];
+      ctx.beginPath(); ctx.arc(hx + sway, hy + 1, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawShadow(ctx, s, t) {
+  ctx.save(); ctx.translate(s.x, s.y);
+  var a = 0.62 * s.fade * (0.85 + 0.15 * Math.sin(t * 5 + s.wob));
+  ctx.globalAlpha = Math.max(0, Math.min(1, a));
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath(); ctx.ellipse(1, 12, 15, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.scale(s.facing, 1);
+  var drift = Math.sin(t * 3.1 + s.wob) * 1.6;
+  ctx.translate(0, drift * 0.4);
+  /* body: a ragged column of dark, hem dissolving into wisps */
+  ctx.fillStyle = s.hitFlash > 0 ? "rgba(96,74,140,0.92)" : "rgba(16,12,30,0.92)";
+  ctx.beginPath();
+  ctx.moveTo(-11, 10);
+  ctx.quadraticCurveTo(-13, -6, -7, -12);
+  ctx.quadraticCurveTo(-6, -21, 0, -21.5);
+  ctx.quadraticCurveTo(7, -21, 8, -12);
+  ctx.quadraticCurveTo(13, -5, 11, 10);
+  for (var i = 0; i < 4; i++) {
+    var wx = 8 - i * 5.4;
+    ctx.quadraticCurveTo(wx - 1.4, 10 + Math.sin(t * 6 + s.wob + i * 1.7) * 2.6, wx - 4.6, 9.4);
+  }
+  ctx.closePath(); ctx.fill();
+  /* two red eyes, nothing else of a face */
+  ctx.fillStyle = "rgba(255,45,30,0.4)";
+  ctx.beginPath(); ctx.arc(-3.6, -13.5, 3.4, 0, Math.PI * 2); ctx.arc(3.8, -13.5, 3.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ff3524";
+  ctx.beginPath(); ctx.arc(-3.6, -13.5, 1.7, 0, Math.PI * 2); ctx.arc(3.8, -13.5, 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  /* hp sliver when hurt */
+  if (s.hp < s.maxHp) {
+    ctx.save(); ctx.translate(s.x, s.y - 34);
+    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(-14, 0, 28, 4.5);
+    ctx.fillStyle = "#9a6bff"; ctx.fillRect(-13, 1, 26 * EW.clamp(s.hp / s.maxHp, 0, 1), 2.5);
     ctx.restore();
   }
 }
@@ -413,10 +490,12 @@ EW.render = function (state) {
   /* y-sorted drawables: resources, fires, walls, wildlife, wolves, player */
   var drawables = [];
   for (i = 0; i < world.resources.length; i++) drawables.push({ y: world.resources[i].y + 8, kind: "res", o: world.resources[i] });
+  for (i = 0; i < world.flowerPatches.length; i++) drawables.push({ y: world.flowerPatches[i].y + 4, kind: "flower", o: world.flowerPatches[i] });
   for (i = 0; i < world.fires.length; i++) drawables.push({ y: world.fires[i].y + 10, kind: "fire", o: world.fires[i] });
   for (i = 0; i < world.walls.length; i++) { if (!world.walls[i].dead) drawables.push({ y: world.walls[i].y + 6, kind: "wall", o: world.walls[i] }); }
   for (i = 0; i < state.animals.length; i++) drawables.push({ y: state.animals[i].y + 10, kind: "animal", o: state.animals[i] });
   for (i = 0; i < state.wolves.length; i++) drawables.push({ y: state.wolves[i].y + 10, kind: "wolf", o: state.wolves[i] });
+  for (i = 0; i < state.shadows.length; i++) drawables.push({ y: state.shadows[i].y + 10, kind: "shadow", o: state.shadows[i] });
   drawables.push({ y: state.player.y + 12, kind: "player", o: state.player });
   drawables.sort(function (a, b) { return a.y - b.y; });
   for (i = 0; i < drawables.length; i++) {
@@ -426,10 +505,12 @@ EW.render = function (state) {
       if (d.o.kind === "tree") drawTree(ctx, d.o, t);
       else if (d.o.kind === "rock") drawRock(ctx, d.o);
       else drawBush(ctx, d.o, t);
-    } else if (d.kind === "fire") drawFire(ctx, d.o, t);
+    } else if (d.kind === "flower") drawFlowerPatch(ctx, d.o, t);
+    else if (d.kind === "fire") drawFire(ctx, d.o, t);
     else if (d.kind === "wall") drawWall(ctx, d.o);
     else if (d.kind === "animal") drawAnimal(ctx, d.o, t);
     else if (d.kind === "wolf") drawWolf(ctx, d.o, t);
+    else if (d.kind === "shadow") drawShadow(ctx, d.o, t);
     else drawPlayer(ctx, d.o, t);
   }
 
@@ -473,6 +554,8 @@ EW.render = function (state) {
     else if (pt.color === "chip") ctx.fillStyle = "rgba(150,150,158," + a + ")";
     else if (pt.color === "berry") ctx.fillStyle = "rgba(216,69,94," + a + ")";
     else if (pt.color === "blood") ctx.fillStyle = "rgba(190,50,40," + a + ")";
+    else if (pt.color === "petal") ctx.fillStyle = "rgba(232,160,196," + a + ")";
+    else if (pt.color === "shade") ctx.fillStyle = "rgba(88,62,150," + a + ")";
     else ctx.fillStyle = "rgba(255,220,150," + a + ")";
     ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(0.4, sz), 0, Math.PI * 2); ctx.fill();
   }
@@ -520,11 +603,23 @@ EW.render = function (state) {
         ctx.beginPath(); ctx.arc(st.x * EW.VIEW_W, st.y * EW.VIEW_H, st.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
-      /* moon */
-      ctx.fillStyle = "rgba(238,240,255,0.92)";
-      ctx.beginPath(); ctx.arc(EW.VIEW_W - 90, 74, 21, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(190,198,220,0.5)";
-      ctx.beginPath(); ctx.arc(EW.VIEW_W - 97, 68, 5, 0, Math.PI * 2); ctx.arc(EW.VIEW_W - 82, 82, 3.6, 0, Math.PI * 2); ctx.fill();
+      /* moon — on a full-moon night it hangs huge and bright */
+      if (state.fullMoon) {
+        var halo = ctx.createRadialGradient(EW.VIEW_W - 96, 84, 10, EW.VIEW_W - 96, 84, 110);
+        halo.addColorStop(0, "rgba(230,236,255,0.4)");
+        halo.addColorStop(1, "rgba(230,236,255,0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(EW.VIEW_W - 96, 84, 110, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(242,244,255,0.98)";
+        ctx.beginPath(); ctx.arc(EW.VIEW_W - 96, 84, 36, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(186,194,220,0.55)";
+        ctx.beginPath(); ctx.arc(EW.VIEW_W - 108, 74, 8, 0, Math.PI * 2); ctx.arc(EW.VIEW_W - 82, 96, 6, 0, Math.PI * 2); ctx.arc(EW.VIEW_W - 92, 102, 4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = "rgba(238,240,255,0.92)";
+        ctx.beginPath(); ctx.arc(EW.VIEW_W - 90, 74, 21, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(190,198,220,0.5)";
+        ctx.beginPath(); ctx.arc(EW.VIEW_W - 97, 68, 5, 0, Math.PI * 2); ctx.arc(EW.VIEW_W - 82, 82, 3.6, 0, Math.PI * 2); ctx.fill();
+      }
     }
     /* warm fire glow, additive */
     ctx.save();
@@ -562,6 +657,16 @@ EW.render = function (state) {
     vg.addColorStop(0, "rgba(160,210,255,0)");
     vg.addColorStop(1, "rgba(160,210,255,0.34)");
     ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, EW.VIEW_W, EW.VIEW_H);
+  }
+
+  /* purple dread closes in as sanity frays */
+  if (state.player.sanity !== undefined && state.player.sanity < 35) {
+    var dread = (1 - state.player.sanity / 35) * (0.2 + 0.07 * Math.sin(t * 2.3));
+    var pg = ctx.createRadialGradient(EW.VIEW_W / 2, EW.VIEW_H / 2, EW.VIEW_H * 0.3, EW.VIEW_W / 2, EW.VIEW_H / 2, EW.VIEW_H * 0.75);
+    pg.addColorStop(0, "rgba(64,32,110,0)");
+    pg.addColorStop(1, "rgba(64,32,110," + dread.toFixed(3) + ")");
+    ctx.fillStyle = pg;
     ctx.fillRect(0, 0, EW.VIEW_W, EW.VIEW_H);
   }
 

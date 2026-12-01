@@ -59,7 +59,7 @@ window.EW = window.EW || {};
       world: world,
       player: {
         x: world.spawn.x, y: world.spawn.y, r: 14,
-        hp: 100, food: 82,
+        hp: 100, food: 82, sanity: 100,
         facingX: 0, facingY: 1, moving: false, walkPhase: 0,
         gatherTarget: null, gatherProgress: 0,
         attackT: 0, attackCd: 0,
@@ -68,6 +68,9 @@ window.EW = window.EW || {};
       },
       inv: { wood: 0, stone: 0, berry: 2, rawmeat: 0, cookedmeat: 0, rawfish: 0, cookedfish: 0 },
       wolves: [], animals: [], pickups: [], particles: [],
+      shadows: [], shadowTimer: 5,
+      shadowsBanished: 0, flowersPicked: 0, pickAcc: 0,
+      fullMoon: false,
       weather: { kind: "clear", t: 50 },
       lightning: 0, lightningT: 7,
       fishing: null,
@@ -89,7 +92,7 @@ window.EW = window.EW || {};
 
   /* ---------- HUD ---------- */
   var el = {};
-  ["hp-fill", "hp-num", "food-fill", "food-num", "status-line", "day-label",
+  ["hp-fill", "hp-num", "food-fill", "food-num", "sanity-fill", "sanity-num", "status-line", "day-label",
    "phase-label", "phase-fill", "toast", "inv-wood", "inv-stone", "inv-berry",
    "inv-rawmeat", "inv-cookedmeat", "inv-rawfish", "inv-cookedfish",
    "chip-axe", "chip-spear", "score-line", "death-screen", "death-stats",
@@ -109,8 +112,11 @@ window.EW = window.EW || {};
     var p = state.player;
     el["hp-fill"].style.width = EW.clamp(p.hp, 0, 100) + "%";
     el["food-fill"].style.width = EW.clamp(p.food, 0, 100) + "%";
+    el["sanity-fill"].style.width = EW.clamp(p.sanity, 0, 100) + "%";
+    el["sanity-fill"].classList.toggle("low", p.sanity < 30);
     el["hp-num"].textContent = Math.ceil(Math.max(0, p.hp));
     el["food-num"].textContent = Math.ceil(Math.max(0, p.food));
+    el["sanity-num"].textContent = Math.ceil(Math.max(0, p.sanity));
     el["inv-wood"].textContent = state.inv.wood;
     el["inv-stone"].textContent = state.inv.stone;
     el["inv-berry"].textContent = state.inv.berry;
@@ -120,16 +126,18 @@ window.EW = window.EW || {};
     el["inv-cookedfish"].textContent = state.inv.cookedfish;
     el["chip-axe"].classList.toggle("owned", p.hasAxe);
     el["chip-spear"].classList.toggle("owned", p.hasSpear);
-    el["score-line"].textContent = "Wolves repelled: " + state.wolvesRepelled + " · 🦌 Hunted: " + state.hunted;
-    el["day-label"].textContent = "Day " + state.day;
+    el["score-line"].textContent = "Wolves repelled: " + state.wolvesRepelled + " · 🦌 Hunted: " + state.hunted +
+      " · 👁 Shadows: " + state.shadowsBanished;
+    el["day-label"].textContent = "Day " + state.day + (state.fullMoon ? " 🌕" : "");
     var ph = phaseAt(state.cycleT);
     el["phase-label"].textContent = ph.icon + " " + ph.name +
-      (ph.name === "Night" ? " — stay by the fire" : "") +
+      (state.fullMoon ? " — full moon!" : (ph.name === "Night" ? " — stay by the fire" : "")) +
       (state.weather.kind === "rain" ? " · 🌧 Rain" : "");
     el["phase-fill"].style.width = ((state.cycleT - ph.start) / (ph.end - ph.start) * 100) + "%";
     el["status-line"].textContent = state.statusText || "Warm and safe";
     el["status-line"].style.color = state.freezing ? "#a8d4ff" :
-      (state.player.food <= 0 ? "#ff9d8a" : "#bfe3c0");
+      (state.player.food <= 0 ? "#ff9d8a" :
+      (state.player.sanity < 25 ? "#c9a2ff" : "#bfe3c0"));
 
     function afford(btn, cost, owned) {
       var ok = !owned && state.inv.wood >= (cost.wood || 0) && state.inv.stone >= (cost.stone || 0);
@@ -178,6 +186,9 @@ window.EW = window.EW || {};
     if (!f) { toast("No food — hunt, fish or pick berries.", 1800); return; }
     state.inv[f.key]--;
     p.food = Math.min(100, p.food + f.gain);
+    /* A hot cooked meal settles the mind; berries help a little. */
+    if (f.key === "cookedmeat" || f.key === "cookedfish") p.sanity = Math.min(100, p.sanity + 10);
+    else if (f.key === "berry") p.sanity = Math.min(100, p.sanity + 4);
     EW.sfx.eat();
     EW.spawnParticles(state, p.x, p.y - 22, { count: 5, color: "berry", speedMin: 12, speedMax: 34, life: 0.5, rise: 22 });
   }
@@ -341,6 +352,25 @@ window.EW = window.EW || {};
         EW.spawnParticles(state, an.x, an.y, { count: 12, color: "chip", speedMin: 24, speedMax: 70, life: 0.6 });
       }
     }
+    /* The same swing unravels shadow creatures. */
+    for (var si = 0; si < state.shadows.length; si++) {
+      var sh = state.shadows[si];
+      var sd = EW.dist(p.x, p.y, sh.x, sh.y);
+      if (sd > range + sh.r) continue;
+      var sdot = ((sh.x - p.x) * p.facingX + (sh.y - p.y) * p.facingY) / (sd || 1);
+      if (sdot < 0.25) continue;
+      sh.hp -= dmg; sh.hitFlash = 0.16; hitAny = true;
+      sh.x += p.facingX * 8; sh.y += p.facingY * 8;
+      EW.spawnParticles(state, sh.x, sh.y - 8, { count: 8, color: "shade", speedMin: 26, speedMax: 80, life: 0.55 });
+      if (sh.hp <= 0 && !sh.dead) {
+        sh.dead = true;
+        state.shadowsBanished++;
+        p.sanity = Math.min(100, p.sanity + 6);
+        EW.sfx.wolfDie();
+        EW.spawnParticles(state, sh.x, sh.y, { count: 14, color: "shade", speedMin: 20, speedMax: 66, life: 0.8 });
+        toast("The shadow unravels… your mind clears a little.", 1800);
+      }
+    }
     if (hitAny) EW.sfx.hit();
   }
 
@@ -415,11 +445,17 @@ window.EW = window.EW || {};
     var ph = phaseAt(state.cycleT);
     state.phaseName = ph.name;
     state.isNight = ph.name === "Night";
+    /* Every third night the moon comes up full and the pack runs wild. */
+    state.fullMoon = state.isNight && (state.day % 3 === 0);
     state.darkness = darknessAt(state.cycleT);
+    if (state.fullMoon) state.darkness *= 0.66; /* moonlight lifts the dark */
     state.duskWarm = duskWarmAt(state.cycleT);
     if (ph.name !== state.lastPhase) {
-      if (ph.name === "Dusk") toast("🌇 Dusk — night is coming. Build a fire.", 3000);
-      if (ph.name === "Night") toast("🌙 Night falls. Wolves are hunting…", 3000);
+      if (ph.name === "Dusk") toast(state.day % 3 === 0 ? "🌇 Dusk — tonight the moon rises full…" : "🌇 Dusk — night is coming. Build a fire.", 3000);
+      if (ph.name === "Night") {
+        if (state.day % 3 === 0) toast("🌕 Full Moon — the pack is restless", 4200);
+        else toast("🌙 Night falls. Wolves are hunting…", 3000);
+      }
       if (ph.name === "Dawn") toast("🌅 Dawn breaks — the wolves scatter.", 2600);
       state.lastPhase = ph.name;
     }
@@ -463,6 +499,7 @@ window.EW = window.EW || {};
     /* gathering / fire feeding with E */
     var wantGather = !!keys["e"];
     var target = EW.nearestResource(state.world, p.x, p.y, 34);
+    var flowerTarget = EW.nearestFlower(state.world, p.x, p.y, 38);
     var nearFire = null, nearFireD = 1e9;
     for (var fi = 0; fi < state.world.fires.length; fi++) {
       var fd = EW.dist(p.x, p.y, state.world.fires[fi].x, state.world.fires[fi].y);
@@ -471,7 +508,7 @@ window.EW = window.EW || {};
     var nearLitFire = (nearFire && nearFire.fuel > 0 && nearFireD < 78) ? nearFire : null;
     if (wantGather && target) {
       if (state.fishing) state.fishing = null;
-      state.cookAcc = 0;
+      state.cookAcc = 0; state.pickAcc = 0;
       if (p.gatherTarget !== target) { p.gatherTarget = target; p.gatherProgress = 0; }
       var need = p.hasAxe ? 0.38 : 0.78;
       p.gatherProgress += dt / need;
@@ -489,9 +526,26 @@ window.EW = window.EW || {};
           p.gatherTarget = null;
         }
       }
+    } else if (wantGather && flowerTarget) {
+      /* Picking flowers: a small, quiet ritual that steadies the mind. */
+      if (state.fishing) state.fishing = null;
+      p.gatherTarget = flowerTarget;
+      state.pickAcc += dt;
+      p.gatherProgress = EW.clamp(state.pickAcc / 0.45, 0, 1);
+      if (state.pickAcc >= 0.45) {
+        state.pickAcc = 0;
+        flowerTarget.picked = true;
+        flowerTarget.regrow = (CYCLE - state.cycleT) + 30; /* blooms again tomorrow */
+        state.flowersPicked++;
+        p.sanity = Math.min(100, p.sanity + 12);
+        EW.sfx.pickup();
+        EW.spawnParticles(state, flowerTarget.x, flowerTarget.y - 8, { count: 9, color: "petal", speedMin: 16, speedMax: 44, life: 0.7, rise: 20 });
+        toast("🌸 The flowers steady your mind (+12 sanity).", 1700);
+      }
     } else if (wantGather && nearLitFire && (state.inv.rawmeat > 0 || state.inv.rawfish > 0)) {
       /* Cooking: hold E by a lit fire to turn raw meat / fish into meals. */
       if (state.fishing) state.fishing = null;
+      state.pickAcc = 0;
       p.gatherTarget = nearLitFire;
       state.cookAcc += dt;
       p.gatherProgress = EW.clamp(state.cookAcc / 0.7, 0, 1);
@@ -518,7 +572,7 @@ window.EW = window.EW || {};
         EW.spawnParticles(state, nearFire.x, nearFire.y - 8, { count: 6, color: "ember", speedMin: 14, speedMax: 40, life: 0.6, rise: 30 });
       }
     } else {
-      p.gatherTarget = null; p.gatherProgress = 0; state.feedAcc = 0; state.cookAcc = 0;
+      p.gatherTarget = null; p.gatherProgress = 0; state.feedAcc = 0; state.cookAcc = 0; state.pickAcc = 0;
     }
     updateFishing(dt);
 
@@ -528,6 +582,14 @@ window.EW = window.EW || {};
       if (rr.hp <= 0 && rr.regrow > 0) {
         rr.regrow -= dt;
         if (rr.regrow <= 0) rr.hp = rr.maxHp;
+      }
+    }
+    /* picked flower patches bloom again the next day */
+    for (var fpi = 0; fpi < state.world.flowerPatches.length; fpi++) {
+      var fpp = state.world.flowerPatches[fpi];
+      if (fpp.picked && fpp.regrow > 0) {
+        fpp.regrow -= dt;
+        if (fpp.regrow <= 0) fpp.picked = false;
       }
     }
 
@@ -594,6 +656,25 @@ window.EW = window.EW || {};
       if (p.hp <= 0) die("Hunger took you on day " + state.day + ".");
     }
 
+    /* sanity — the third hunger. Darkness away from firelight, soaking
+       rain, wolves at your heels and a failing body all fray the mind;
+       firelight is the great restorer. A full moon frays it fastest. */
+    var sanRate = 0;
+    if (warmFire) sanRate += 2.6;
+    if (state.isNight && !warmFire) sanRate -= state.fullMoon ? 3.4 : 2.1;
+    else if ((state.phaseName === "Dusk" || state.phaseName === "Dawn") && !warmFire) sanRate -= 0.6;
+    if (raining && !warmFire) sanRate -= 0.9;
+    var wolfNear = false;
+    for (var wni = 0; wni < state.wolves.length; wni++) {
+      if (!state.wolves[wni].dead && EW.dist(p.x, p.y, state.wolves[wni].x, state.wolves[wni].y) < 130) { wolfNear = true; break; }
+    }
+    if (wolfNear) sanRate -= 1.5;
+    if (p.hp < 35) sanRate -= 1.1;
+    p.sanity = EW.clamp(p.sanity + sanRate * dt, 0, 100);
+    if (p.sanity < 25 && !state.freezing && p.food > 0) {
+      state.statusText = "👁 Shadows whisper at the edge of sight…";
+    }
+
     /* walls: settle splinters, forget the broken ones */
     for (var wi = state.world.walls.length - 1; wi >= 0; wi--) {
       var wl = state.world.walls[wi];
@@ -610,9 +691,10 @@ window.EW = window.EW || {};
     /* wolves */
     if (state.isNight) {
       state.spawnTimer -= dt;
-      if (state.spawnTimer <= 0) { state.spawnTimer = 5.5; EW.spawnWolfPack(state); }
+      if (state.spawnTimer <= 0) { state.spawnTimer = state.fullMoon ? 3.4 : 5.5; EW.spawnWolfPack(state); }
     }
     EW.updateWolves(state, dt);
+    EW.updateShadows(state, dt);
     EW.updateParticles(state, dt);
 
     /* camera */
@@ -659,9 +741,21 @@ window.EW = window.EW || {};
     face: function (x, y) { state.player.facingX = x; state.player.facingY = y; },
     spawnWolf: function (dx, dy) {
       var w = EW.createWolf(state.player.x + (dx || 150), state.player.y + (dy || 40), state.day);
+      if (state.fullMoon) w.frenzy = true;
       state.wolves.push(w); return w;
     },
     setVitals: function (hp, food) { state.player.hp = hp; state.player.food = food; },
+    setSanity: function (v) { state.player.sanity = v; },
+    setDay: function (n) { state.day = n; },
+    spawnShadow: function (dx, dy) {
+      var s = EW.createShadow(state.player.x + (dx || 120), state.player.y + (dy || 0));
+      s.fade = 1;
+      state.shadows.push(s); return s;
+    },
+    nearestFlower: function () {
+      var f = EW.nearestFlower(state.world, state.player.x, state.player.y, 100000);
+      return f ? { x: f.x, y: f.y, picked: f.picked } : null;
+    },
     giveTools: function () { state.player.hasAxe = true; state.player.hasSpear = true; },
     setWeather: function (kind) { state.weather.kind = kind; state.weather.t = 9999; },
     lightning: function () { state.lightning = 1; },
